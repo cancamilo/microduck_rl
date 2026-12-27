@@ -19,6 +19,8 @@ import mujoco
 import mujoco.viewer
 import onnxruntime as ort
 
+from mjlab_microduck import dance
+
 MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene.xml"
 # MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene_ramps.xml"
 # MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene_floor_objects.xml"
@@ -277,7 +279,8 @@ class PolicyInference:
                  sitstand_onnx_path=None,
                  kick_left_onnx_path=None, kick_right_onnx_path=None,
                  roulade_onnx_path=None, mouth_owner=None,
-                 kick_duration=3.0, roulade_duration=2.0):
+                 kick_duration=3.0, roulade_duration=2.0,
+                 dance_onnx_path=None, dance_bpm=dance.BPM):
         self.bam_ctrl = bam_ctrl  # bam.mujoco.MujocoController (None = legacy position actuators)
         self.bam_delay = None  # BamCommandDelay in front of bam_ctrl (set in main)
         self.model = model
@@ -401,11 +404,23 @@ class PolicyInference:
 
         # Validate at least one policy loaded. A sitstand policy can run alone
         # (it holds the stand at flag=0), unlike the old one-way sit policy.
-        if not self.walking_session and not self.standing_session and not self.is_sitstand:
-            raise ValueError("At least one of --walking, --standing or --sitstand must be provided")
+        if not self.walking_session and not self.standing_session and not self.is_sitstand and not dance_onnx_path:
+            raise ValueError("At least one of --walking, --standing, --sitstand or --dance must be provided")
+
+        # Dance policy (Mjlab-Dance task): runs alone, its twist slot carries the
+        # beat clock, which loops for as long as the script runs.
+        self.dance_session = None
+        self.dance_phase = 0.0
+        self.dance_period = dance.cycle_period(dance_bpm)
+        if dance_onnx_path:
+            print(f"\nLoading dance policy from: {dance_onnx_path} ({dance_bpm:.0f} BPM)")
+            self.dance_session = ort.InferenceSession(dance_onnx_path)
 
         # Determine initial active session and policy
-        if self.walking_session:
+        if self.dance_session:
+            self.current_policy = "dance"
+            self.ort_session = self.dance_session
+        elif self.walking_session:
             self.current_policy = "walking"
             self.ort_session = self.walking_session
         elif self.standing_session:
@@ -813,6 +828,15 @@ class PolicyInference:
             self.ort_session = self.standing_session
         self._update_command()
         print(f"Ground pick: done → back to {self.current_policy}")
+
+    def update_dance(self, dt: float):
+        """Advance the beat clock and write it into the twist slot."""
+        if self.dance_session is None:
+            return
+        self.command[0] = np.cos(2 * np.pi * self.dance_phase)
+        self.command[1] = np.sin(2 * np.pi * self.dance_phase)
+        self.command[2] = 0.0
+        self.dance_phase = (self.dance_phase + dt / self.dance_period) % 1.0
 
     def update_ground_pick_phase(self, dt: float):
         """Advance the ground pick phase; auto-exit when one full cycle completes."""
@@ -1330,6 +1354,11 @@ def main():
     parser.add_argument("--record", type=str, default=None, help="Enable recording mode: save observations to pickle file on Ctrl+C")
     parser.add_argument("--switch-threshold", type=float, default=0.05, help="Vel command magnitude threshold for walking/standing switch (default: 0.05)")
     parser.add_argument("--ground-pick-period", type=float, default=4.0, help="Ground pick phase period in seconds (default: 4.0)")
+    parser.add_argument("--dance", type=str, default=None,
+                        help="Path to dance policy ONNX (Mjlab-Dance task). Runs alone and dances on the spot. "
+                             "Requires --new-cmd-obs.")
+    parser.add_argument("--dance-bpm", type=float, default=dance.BPM,
+                        help="Tempo of the beat clock fed to --dance (default: %(default)s, the trained tempo)")
     parser.add_argument("--new-cmd-obs", action="store_true",
                         help="Use the unified 13D command obs layout (twist+head_pose+body_pose). "
                              "Required for policies trained with the new pose-command-tracking setup. "
@@ -1388,8 +1417,12 @@ def main():
                              "compare drift; combine with --odom-anchor-points to see each anchor.")
     args = parser.parse_args()
 
-    if not args.walking and not args.standing and not args.sitstand:
-        parser.error("At least one of --walking, --standing or --sitstand must be provided")
+    if not args.walking and not args.standing and not args.sitstand and not args.dance:
+        parser.error("At least one of --walking, --standing, --sitstand or --dance must be provided")
+    if args.dance and (args.walking or args.standing or args.sitstand):
+        parser.error("--dance runs alone; drop --walking/--standing/--sitstand")
+    if args.dance and not args.new_cmd_obs:
+        parser.error("--dance policies use the 13D command obs; add --new-cmd-obs")
     if args.sitstand and not args.new_cmd_obs:
         parser.error("--sitstand policies use the unified 13D command obs (61D); add --new-cmd-obs")
     if (args.kick_left or args.kick_right or args.roulade) and not args.new_cmd_obs:
@@ -1498,6 +1531,8 @@ def main():
         kick_right_onnx_path=args.kick_right,
         roulade_onnx_path=args.roulade,
         mouth_owner=args.mouth_owner,
+        dance_onnx_path=args.dance,
+        dance_bpm=args.dance_bpm,
         kick_duration=args.kick_duration,
         roulade_duration=args.roulade_duration,
     )
@@ -1844,6 +1879,8 @@ def main():
                 prev_step_time = step_start
 
                 policy.update_ground_pick_phase(actual_dt)
+                # Fixed 20 ms per control step, so the beat stays in step with sim time.
+                policy.update_dance(control_dt)
                 policy.update_behavior(actual_dt)
                 if args.mouth_wave > 0:  # talking-like mouth motion between --mouth and fully open
                     _mid = 0.5 * (args.mouth + MOUTH_OPEN); _amp = 0.5 * (MOUTH_OPEN - args.mouth)

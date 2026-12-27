@@ -50,6 +50,7 @@ def main():
     parser.add_argument("--bpm", type=float, default=dance.BPM, help="Beats per minute (default: %(default)s)")
     parser.add_argument("--knee-bend", type=float, default=dance.KNEE_BEND, help="Bounce size [rad] (default: %(default)s)")
     parser.add_argument("--head-nod", type=float, default=dance.HEAD_NOD, help="Head bob size [rad] (default: %(default)s)")
+    parser.add_argument("--head-tilt", type=float, default=dance.HEAD_TILT, help="Side tilt size [rad] (default: %(default)s)")
     parser.add_argument("--physics", action="store_true", help="Real motors and gravity, no balance control")
     parser.add_argument("--ankle-trim", type=float, default=0.0,
                         help="Constant ankle offset [rad] added to the targets, to shift the balance (physics only)")
@@ -64,7 +65,8 @@ def main():
     mujoco.mj_resetDataKeyframe(model, data, mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_KEY, "STAND"))
     joints = [model.joint(name).qposadr[0] for name in layout.JOINT_NAMES]
     home = data.qpos[joints].copy()
-    offsets = dance.beat_offsets(args.knee_bend, args.head_nod)
+    bounce = dance.bounce_offsets(args.knee_bend, args.head_nod)
+    tilt_side = dance.tilt_offsets(args.head_tilt)
     mujoco.mj_forward(model, data)
     bam.reset(data.qpos)
     delay = BamCommandDelay(BAM_DELAY_MIN_LAG, BAM_DELAY_MAX_LAG, seed=0)
@@ -73,14 +75,14 @@ def main():
     trim[layout.JOINT_NAMES.index("left_ankle")] = args.ankle_trim
     trim[layout.JOINT_NAMES.index("right_ankle")] = -args.ankle_trim
 
-    period = 60.0 / args.bpm
+    period = dance.cycle_period(args.bpm)
     control_dt = DECIMATION * PHYSICS_DT
     step, max_tilt, fell_at = 0, 0.0, None
 
     def control_step():
         nonlocal step, max_tilt, fell_at
         phase = (step * control_dt / period) % 1.0
-        target = dance.target_pose(phase, home, offsets)
+        target = dance.target_pose(phase, home, bounce, tilt_side)
         step += 1
         if not physics:
             data.qpos[joints] = target

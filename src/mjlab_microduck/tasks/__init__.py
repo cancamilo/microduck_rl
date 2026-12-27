@@ -79,6 +79,10 @@ from .microduck_roulade_env_cfg import (
     make_microduck_roulade_env_cfg,
     MicroduckRouladeRlCfg,
 )
+from .microduck_dance_env_cfg import (
+    make_microduck_dance_env_cfg,
+    MicroduckDanceRlCfg,
+)
 from .backlash import make_backlash_variant
 
 # Standard velocity task
@@ -244,6 +248,15 @@ register_mjlab_task(
     env_cfg=make_microduck_roulade_env_cfg(),
     play_env_cfg=make_microduck_roulade_env_cfg(play=True),
     rl_cfg=MicroduckRouladeRlCfg,
+    runner_cls=MicroduckOnPolicyRunner,
+)
+
+# Dance — stand on the spot and follow dance.py to a fixed beat (beat clock in the twist slots).
+register_mjlab_task(
+    task_id="Mjlab-Dance-Flat-MicroDuck",
+    env_cfg=make_microduck_dance_env_cfg(),
+    play_env_cfg=make_microduck_dance_env_cfg(play=True),
+    rl_cfg=MicroduckDanceRlCfg,
     runner_cls=MicroduckOnPolicyRunner,
 )
 
