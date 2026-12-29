@@ -23,6 +23,10 @@ reward = how close the duck is to the pose + staying upright on its feet
 The clock goes in the three input slots normally used for walking speed, as `[cos, sin, 0]`. The
 repo's ground pick task does the same, so the policy keeps 65 inputs and 15 outputs.
 
+To see each piece with plots, videos and values you can change, open
+[`dance_explorer.ipynb`](dance_explorer.ipynb). It needs `uv sync --group notebook` once, then
+select the project's `.venv` as the notebook kernel.
+
 ## The choreography
 
 Both feet stay on the floor. The tempo is **90 BPM** and one loop is two beats (1.33 s).

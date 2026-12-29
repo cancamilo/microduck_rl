@@ -111,3 +111,9 @@ name = "pytorch-cu129"
 url = "https://download.pytorch.org/whl/cu129"
 # explicit: only packages that name this index resolve from it.
 explicit = true
+
+[dependency-groups]
+notebook = [
+    "ipykernel>=7.4.0",
+    "python-dotenv>=1.2.5",
+]
