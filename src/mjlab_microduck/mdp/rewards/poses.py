@@ -35,10 +35,8 @@ def phase_height_track(
     sin_phase = cmd[:, 1]
     target_z = (stand_z + sit_z) * 0.5 - (stand_z - sit_z) * 0.5 * sin_phase
     asset = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
-    return torch.exp(-((z - target_z) / std) ** 2)
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
+    return torch.exp(-(((z - target_z) / std) ** 2))
 
 
 def pose_target_match(
@@ -69,7 +67,7 @@ def pose_target_match(
     if joint_indices is not None:
         joint_pos = joint_pos[:, joint_indices]
         target = target[:, joint_indices]
-    return torch.exp(-((joint_pos - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((joint_pos - target) / std) ** 2)).mean(dim=-1)
 
 
 def interpolated_pose_target_match(
@@ -121,7 +119,7 @@ def interpolated_pose_target_match(
     if joint_indices is not None:
         joint_pos = joint_pos[:, joint_indices]
         interp = interp[:, joint_indices]
-    return torch.exp(-((joint_pos - interp) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((joint_pos - interp) / std) ** 2)).mean(dim=-1)
 
 
 def interpolated_pose_l1_penalty(
@@ -183,9 +181,7 @@ def interpolated_height_l1_penalty(
     target_z = start_height * (1.0 - tau) + end_height * tau
 
     asset = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     return -torch.abs(z - target_z)
 
 
@@ -209,10 +205,8 @@ def interpolated_height_target(
     target_z = start_height * (1.0 - tau) + end_height * tau
 
     asset = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
-    return torch.exp(-((z - target_z) / std) ** 2)
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
+    return torch.exp(-(((z - target_z) / std) ** 2))
 
 
 def _multistage_target_pose(
@@ -301,7 +295,7 @@ def multistage_pose_target_match(
     if joint_indices is not None:
         joint_pos = joint_pos[:, joint_indices]
         target = target[:, joint_indices]
-    return torch.exp(-((joint_pos - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((joint_pos - target) / std) ** 2)).mean(dim=-1)
 
 
 def multistage_pose_l1_penalty(
@@ -329,10 +323,8 @@ def multistage_height_target(
     """Multi-waypoint Gaussian on trunk z."""
     target_z = _multistage_target_height(env, waypoints)
     asset = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
-    return torch.exp(-((z - target_z) / std) ** 2)
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
+    return torch.exp(-(((z - target_z) / std) ** 2))
 
 
 def multistage_height_l1_penalty(
@@ -343,9 +335,7 @@ def multistage_height_l1_penalty(
     """L1 companion to multistage_height_target."""
     target_z = _multistage_target_height(env, waypoints)
     asset = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     return -torch.abs(z - target_z)
 
 
@@ -371,7 +361,7 @@ def pose_target_match(
     if joint_indices is not None:
         joint_pos = joint_pos[:, joint_indices]
         target = target[:, joint_indices]
-    return torch.exp(-((joint_pos - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((joint_pos - target) / std) ** 2)).mean(dim=-1)
 
 
 def pose_l1_penalty(
@@ -438,23 +428,23 @@ def _phase_pose_error(
     asset: Entity = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
     phase = (torch.atan2(cmd[:, 1], cmd[:, 0]) / (2 * torch.pi)) % 1.0  # (B,)
-    blend = phase_pose_blend(phase, descent_end, hold_end, rise_end)     # (B,)
+    blend = phase_pose_blend(phase, descent_end, hold_end, rise_end)  # (B,)
 
     names = list(target_pose.keys())
     ids = [int(asset.find_joints([n])[0][0]) for n in names]
-    default = asset.data.default_joint_pos[:, ids]                       # (B,k)
+    default = asset.data.default_joint_pos[:, ids]  # (B,k)
 
     source = default.clone()
     if source_pose:
         for j, n in enumerate(names):
             if n in source_pose:
                 source[:, j] = source_pose[n]
-    target_vec = torch.tensor(
-        [target_pose[n] for n in names], device=env.device, dtype=default.dtype
-    ).unsqueeze(0)                                                       # (1,k)
+    target_vec = torch.tensor([target_pose[n] for n in names], device=env.device, dtype=default.dtype).unsqueeze(
+        0
+    )  # (1,k)
 
-    target = source + blend.unsqueeze(-1) * (target_vec - source)        # (B,k)
-    cur = asset.data.joint_pos[:, ids]                                   # (B,k)
+    target = source + blend.unsqueeze(-1) * (target_vec - source)  # (B,k)
+    cur = asset.data.joint_pos[:, ids]  # (B,k)
     return cur, target
 
 
@@ -476,10 +466,16 @@ def phase_pose_track(
     DOWN) — symétrique par construction. Résolution PAR NOM.
     """
     cur, target = _phase_pose_error(
-        env, asset_cfg, command_name, target_pose or {},
-        descent_end, hold_end, rise_end, source_pose,
+        env,
+        asset_cfg,
+        command_name,
+        target_pose or {},
+        descent_end,
+        hold_end,
+        rise_end,
+        source_pose,
     )
-    return torch.exp(-((cur - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((cur - target) / std) ** 2)).mean(dim=-1)
 
 
 def phase_pose_track_l1(
@@ -498,8 +494,14 @@ def phase_pose_track_l1(
     gaussienne ci-dessus a saturé à ~0 loin de la cible.
     """
     cur, target = _phase_pose_error(
-        env, asset_cfg, command_name, target_pose or {},
-        descent_end, hold_end, rise_end, source_pose,
+        env,
+        asset_cfg,
+        command_name,
+        target_pose or {},
+        descent_end,
+        hold_end,
+        rise_end,
+        source_pose,
     )
     return -(cur - target).abs().mean(dim=-1)
 
@@ -536,7 +538,7 @@ def phase_pose_match(
     if joint_indices is not None:
         joint_pos = joint_pos[:, joint_indices]
         target = target[:, joint_indices]
-    pose_reward = torch.exp(-((joint_pos - target) / std) ** 2).mean(dim=-1)
+    pose_reward = torch.exp(-(((joint_pos - target) / std) ** 2)).mean(dim=-1)
 
     cmd = env.command_manager.get_command(command_name)
     if phase == "approach":

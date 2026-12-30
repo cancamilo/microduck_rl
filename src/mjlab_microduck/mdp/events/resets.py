@@ -102,25 +102,25 @@ def reset_action_history(
     asset: Entity = env.scene[asset_cfg.name]
 
     # Reset leg action rate cache
-    if hasattr(env, '_prev_leg_actions'):
+    if hasattr(env, "_prev_leg_actions"):
         # Set to current action (or zero if no action yet)
-        if hasattr(env, 'action_manager') and env.action_manager.action is not None:
+        if hasattr(env, "action_manager") and env.action_manager.action is not None:
             leg_joint_indices = list(_layout.LEGS)
             env._prev_leg_actions[env_ids] = env.action_manager.action[env_ids][:, leg_joint_indices]
         else:
             env._prev_leg_actions[env_ids] = 0.0
 
     # Reset neck action rate cache
-    if hasattr(env, '_prev_neck_actions'):
-        if hasattr(env, 'action_manager') and env.action_manager.action is not None:
+    if hasattr(env, "_prev_neck_actions"):
+        if hasattr(env, "action_manager") and env.action_manager.action is not None:
             neck_joint_indices = list(_layout.NECK)
             env._prev_neck_actions[env_ids] = env.action_manager.action[env_ids][:, neck_joint_indices]
         else:
             env._prev_neck_actions[env_ids] = 0.0
 
     # Reset leg action acceleration cache
-    if hasattr(env, '_prev_leg_actions_for_acc'):
-        if hasattr(env, 'action_manager') and env.action_manager.action is not None:
+    if hasattr(env, "_prev_leg_actions_for_acc"):
+        if hasattr(env, "action_manager") and env.action_manager.action is not None:
             leg_joint_indices = list(_layout.LEGS)
             current_action = env.action_manager.action[env_ids][:, leg_joint_indices]
             env._prev_leg_actions_for_acc[env_ids] = current_action
@@ -130,8 +130,8 @@ def reset_action_history(
             env._prev_prev_leg_actions_for_acc[env_ids] = 0.0
 
     # Reset neck action acceleration cache
-    if hasattr(env, '_prev_neck_actions_for_acc'):
-        if hasattr(env, 'action_manager') and env.action_manager.action is not None:
+    if hasattr(env, "_prev_neck_actions_for_acc"):
+        if hasattr(env, "action_manager") and env.action_manager.action is not None:
             neck_joint_indices = list(_layout.NECK)
             current_action = env.action_manager.action[env_ids][:, neck_joint_indices]
             env._prev_neck_actions_for_acc[env_ids] = current_action
@@ -141,29 +141,29 @@ def reset_action_history(
             env._prev_prev_neck_actions_for_acc[env_ids] = 0.0
 
     # Reset joint velocity cache for joint accelerations
-    if hasattr(asset.data, '_prev_joint_vel'):
+    if hasattr(asset.data, "_prev_joint_vel"):
         # Get current joint velocities for reset environments
         joint_vel = asset.data.joint_vel[env_ids, :][:, asset_cfg.joint_ids]
         asset.data._prev_joint_vel[env_ids] = joint_vel
 
     # Reset contact frequency tracking
-    if hasattr(env, '_contact_change_count'):
+    if hasattr(env, "_contact_change_count"):
         env._contact_change_count[env_ids] = 0.0
-    if hasattr(env, '_contact_change_timer'):
+    if hasattr(env, "_contact_change_timer"):
         env._contact_change_timer[env_ids] = 0.0
-    if hasattr(env, '_prev_contacts_for_freq'):
+    if hasattr(env, "_prev_contacts_for_freq"):
         if "feet_ground_contact" in env.scene.sensors:
             contacts = env.scene.sensors["feet_ground_contact"].data.found[env_ids, :2]
             env._prev_contacts_for_freq[env_ids] = contacts
 
     # Reset foot force smoothness tracking
-    if hasattr(env, '_prev_foot_forces'):
+    if hasattr(env, "_prev_foot_forces"):
         if "feet_ground_contact" in env.scene.sensors:
             forces = env.scene.sensors["feet_ground_contact"].data.found[env_ids, :2].squeeze(-1)
             env._prev_foot_forces[env_ids] = forces
 
     # Reset actuator torque rate tracking
-    if hasattr(env, '_prev_actuator_forces'):
+    if hasattr(env, "_prev_actuator_forces"):
         env._prev_actuator_forces[env_ids] = asset.data.actuator_force[env_ids].clone()
 
 

@@ -65,15 +65,14 @@ def reset_roulade_state(
 
     # Pitch per bucket: small noise for standing, mid-roll angle otherwise.
     pitch = (torch.rand(num, device=env.device) * 2 - 1) * standing_tilt_max
-    mid_pitch = (
-        torch.rand(num, device=env.device) * (midroll_pitch_max - midroll_pitch_min)
-        + midroll_pitch_min
-    )
+    mid_pitch = torch.rand(num, device=env.device) * (midroll_pitch_max - midroll_pitch_min) + midroll_pitch_min
     pitch = torch.where(is_mid, mid_pitch, pitch)
     roll = (torch.rand(num, device=env.device) * 2 - 1) * max(standing_tilt_max, math.radians(5.0))
 
-    cp = torch.cos(pitch * 0.5); sp = torch.sin(pitch * 0.5)
-    cr = torch.cos(roll * 0.5); sr = torch.sin(roll * 0.5)
+    cp = torch.cos(pitch * 0.5)
+    sp = torch.sin(pitch * 0.5)
+    cr = torch.cos(roll * 0.5)
+    sr = torch.sin(roll * 0.5)
     # ZYX intrinsic Euler → quaternion (yaw * pitch * roll), as in
     # set_random_ground_state.
     qw = cr * cp * cy + sr * sp * sy
@@ -97,8 +96,7 @@ def reset_roulade_state(
     mid_env_ids = env_ids[is_mid]
     if len(mid_env_ids) > 0 and tuck_overrides:
         u = (
-            torch.rand(len(mid_env_ids), device=env.device)
-            * (tuck_factor_range[1] - tuck_factor_range[0])
+            torch.rand(len(mid_env_ids), device=env.device) * (tuck_factor_range[1] - tuck_factor_range[0])
             + tuck_factor_range[0]
         )
         for jnt_idx, angle in tuck_overrides.items():
@@ -116,8 +114,7 @@ def reset_roulade_state(
     # test — a yawed spawn still rolls straight ahead in its own frame).
     if len(mid_env_ids) > 0 and midroll_omega_range[1] > 0.0:
         omega = (
-            torch.rand(len(mid_env_ids), device=env.device)
-            * (midroll_omega_range[1] - midroll_omega_range[0])
+            torch.rand(len(mid_env_ids), device=env.device) * (midroll_omega_range[1] - midroll_omega_range[0])
             + midroll_omega_range[0]
         )
         env.sim.data.qvel[mid_env_ids, 4] = _ROULADE_FWD_SIGN * omega
@@ -127,8 +124,7 @@ def reset_roulade_state(
     stand_env_ids = env_ids[~is_mid]
     if len(stand_env_ids) > 0 and forward_vel_range[1] > 0.0:
         vx = (
-            torch.rand(len(stand_env_ids), device=env.device)
-            * (forward_vel_range[1] - forward_vel_range[0])
+            torch.rand(len(stand_env_ids), device=env.device) * (forward_vel_range[1] - forward_vel_range[0])
             + forward_vel_range[0]
         )
         yaw_s = yaw[~is_mid]

@@ -7,7 +7,6 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 
-
 # --------------------------------------------------------------------------- #
 # Tâche SPIN — rotation rapide sur place sur rollers                            #
 # --------------------------------------------------------------------------- #
@@ -48,9 +47,7 @@ def spin_rate_by_phase(
     hold = (phase >= accel_end) & (phase < hold_end)
     w = torch.where(hold, torch.full_like(phase, rate_max), w)
     brake = (phase >= hold_end) & (phase < brake_end)
-    w = torch.where(
-        brake, rate_max * (1.0 - (phase - hold_end) / (brake_end - hold_end)), w
-    )
+    w = torch.where(brake, rate_max * (1.0 - (phase - hold_end) / (brake_end - hold_end)), w)
     return w
 
 
@@ -99,9 +96,7 @@ def _spin_gate(
     return spin_gate_by_phase(phase, rate_max, accel_end, hold_end, brake_end)
 
 
-def spin_rate_reward_from_values(
-    omega_z: torch.Tensor, omega_target: torch.Tensor, std: float
-) -> torch.Tensor:
+def spin_rate_reward_from_values(omega_z: torch.Tensor, omega_target: torch.Tensor, std: float) -> torch.Tensor:
     """Gaussienne sur l'erreur de vitesse de lacet (fonction pure, testable)."""
     return torch.exp(-(((omega_z - omega_target) / std) ** 2))
 
@@ -197,9 +192,7 @@ def spin_stay_in_place(
 SPIN_WHEEL_OMEGA_SCALE = 17.0  # rad/s ; recalibré sur la demi-voie mesurée et SPIN_RATE_MAX = 3.0
 
 
-def spin_wheel_differential_from_values(
-    diff: torch.Tensor, gate: torch.Tensor, omega_scale: float
-) -> torch.Tensor:
+def spin_wheel_differential_from_values(diff: torch.Tensor, gate: torch.Tensor, omega_scale: float) -> torch.Tensor:
     """Fonction pure : tanh du différentiel de roues, portée par gate, clampée ≥ 0."""
     return gate * torch.tanh(torch.clamp(diff, min=0.0) / omega_scale)
 
@@ -229,9 +222,7 @@ def spin_wheel_differential(
     omega_left = (vel[:, lf_ids[0]] + vel[:, lr_ids[0]]) / 2.0
     omega_right = (vel[:, rf_ids[0]] + vel[:, rr_ids[0]]) / 2.0
     gate = _spin_gate(env, command_name, rate_max, accel_end, hold_end, brake_end)
-    return spin_wheel_differential_from_values(
-        omega_right - omega_left, gate, omega_scale
-    )
+    return spin_wheel_differential_from_values(omega_right - omega_left, gate, omega_scale)
 
 
 def spin_grounded(

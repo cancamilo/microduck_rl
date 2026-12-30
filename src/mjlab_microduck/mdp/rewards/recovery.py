@@ -22,9 +22,7 @@ def _fallen_mask(
     below `gate_z_below` OR tilt beyond `gate_tilt_above_deg`. Used to gate the
     recovery rewards so they only steer while actually fallen and contribute
     exactly zero during clean walking (no walk tax / bounce farming)."""
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     quat = asset.data.root_link_quat_w
     # cos(tilt) = R22 = 1 - 2(qx² + qy²)
     cos_tilt = 1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
@@ -45,6 +43,7 @@ def feet_air_time_upright(
     exploit. Air time is only meaningful upright.
     """
     from mjlab.tasks.velocity.mdp import feet_air_time as _template_air_time
+
     reward = _template_air_time(env, **air_time_kwargs)
     asset: Entity = env.scene[asset_cfg.name]
     upright = 1.0 - _fallen_mask(env, asset, 0.0, gate_tilt_above_deg)
@@ -67,9 +66,7 @@ def upright_progress(
     """
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w
-    cos_tilt = torch.nan_to_num(
-        1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2), nan=1.0
-    )
+    cos_tilt = torch.nan_to_num(1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2), nan=1.0)
     if not hasattr(env, "_upright_potential_prev"):
         env._upright_potential_prev = cos_tilt.clone()
     # Freshly reset envs: no spurious delta from the previous episode's pose.
@@ -96,9 +93,7 @@ def height_progress(
     so hopping above stance height pays nothing extra.
     """
     asset: Entity = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     pot = torch.clamp(z, max=ceiling)
     if not hasattr(env, "_height_potential_prev"):
         env._height_potential_prev = pot.clone()
@@ -132,18 +127,14 @@ def fallen_state_penalty(
     fallen = _fallen_mask(env, asset, 0.0, gate_tilt_above_deg).bool()
     if release_tilt_below_deg is None:
         return fallen.float()
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     quat = asset.data.root_link_quat_w
     cos_tilt = 1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
     up = cos_tilt > math.cos(math.radians(release_tilt_below_deg))
     if release_z_above is not None:
         up &= z > release_z_above
     if not hasattr(env, "_fallen_tax_armed"):
-        env._fallen_tax_armed = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
+        env._fallen_tax_armed = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
     fresh = env.episode_length_buf <= 1
     env._fallen_tax_armed[fresh] = False
     env._fallen_tax_armed |= fallen
@@ -166,9 +157,7 @@ def recovery_success(
     Gives the sparse-but-strong endpoint gradient the dense gated terms lack.
     """
     asset: Entity = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     quat = asset.data.root_link_quat_w
     cos_tilt = 1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
     fallen = cos_tilt < math.cos(math.radians(fallen_tilt_deg))
@@ -248,9 +237,13 @@ def servo_acc_spike_penalty(
     return torch.clamp(acc.abs() - acc_thresh, min=0.0).sum(dim=1)
 
 
-def _fallen_scale(env: ManagerBasedRlEnv, asset: Entity, fallen_scale: float, gate_tilt_above_deg: float) -> torch.Tensor:
+def _fallen_scale(
+    env: ManagerBasedRlEnv, asset: Entity, fallen_scale: float, gate_tilt_above_deg: float
+) -> torch.Tensor:
     fallen = _fallen_mask(env, asset, 0.0, gate_tilt_above_deg).bool()
-    return torch.where(fallen, torch.full_like(fallen, fallen_scale, dtype=torch.float), torch.ones(fallen.shape, device=env.device))
+    return torch.where(
+        fallen, torch.full_like(fallen, fallen_scale, dtype=torch.float), torch.ones(fallen.shape, device=env.device)
+    )
 
 
 def action_rate_l2_fallen_scaled(
@@ -308,9 +301,7 @@ def com_upward_velocity(
     """
     asset: Entity = env.scene[asset_cfg.name]
     # nan_to_num: MuJoCo can produce NaN on contact instability; treat as z=0
-    com_z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    com_z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     vz = torch.nan_to_num(asset.data.root_link_lin_vel_w[:, 2], nan=0.0)
     below_target = (com_z < max_height).float()
     reward = torch.clamp(vz, min=0.0, max=max_vz) * below_target

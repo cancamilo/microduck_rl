@@ -30,9 +30,7 @@ def fallen_too_long(
         env._fallen_timer_s = torch.zeros(env.num_envs, device=env.device)
     # Freshly reset envs start with a clean timer.
     env._fallen_timer_s[env.episode_length_buf <= 1] = 0.0
-    env._fallen_timer_s = torch.where(
-        fallen, env._fallen_timer_s + env.step_dt, torch.zeros_like(env._fallen_timer_s)
-    )
+    env._fallen_timer_s = torch.where(fallen, env._fallen_timer_s + env.step_dt, torch.zeros_like(env._fallen_timer_s))
     return env._fallen_timer_s >= max_duration_s
 
 

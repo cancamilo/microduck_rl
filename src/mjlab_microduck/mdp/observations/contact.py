@@ -4,7 +4,6 @@ import torch
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.tasks.velocity.mdp import observations as _velocity_obs
 
-
 # ─────────────────────────────────────────────────────────────────────────────
 # NaN-safe wrappers for the sensor-derived critic observations.
 #

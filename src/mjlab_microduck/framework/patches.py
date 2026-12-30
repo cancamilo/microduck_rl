@@ -10,7 +10,6 @@ from rsl_rl.algorithms.ppo import PPO as _PPO
 
 from mjlab_microduck import layout as _layout
 
-
 # ---------------------------------------------------------------------------
 # Patch 1: RewardManager.compute — sanitize NaN rewards before they enter the
 # PPO buffer.  mjlab computes rewards BEFORE resetting environments, so any
@@ -48,7 +47,7 @@ def _safe_compute_returns(self, obs) -> None:
     _orig_compute_returns(self, obs)
     st = self.storage
     torch.nan_to_num_(st.advantages, nan=0.0, posinf=0.0, neginf=0.0)
-    torch.nan_to_num_(st.returns,    nan=0.0, posinf=0.0, neginf=0.0)
+    torch.nan_to_num_(st.returns, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 _PPO.compute_returns = _safe_compute_returns
@@ -71,6 +70,7 @@ print("[mdp] Patches 1-2 active: NaN-safe reward/advantage")
 # crashing with KeyError on passive_*.  Filter passive joints out of the
 # exported metadata so policies stay consistent with the 14-dim action space.
 # ---------------------------------------------------------------------------
+
 
 def _get_base_metadata_no_passive(env, run_path):
     robot = env.scene["robot"]
@@ -104,6 +104,7 @@ _exporter_utils.get_base_metadata = _get_base_metadata_no_passive
 # Also patch the already-imported reference in the velocity task exporter.
 try:
     from mjlab.tasks.velocity.rl import exporter as _vel_exporter  # noqa: E402
+
     if hasattr(_vel_exporter, "get_base_metadata"):
         _vel_exporter.get_base_metadata = _get_base_metadata_no_passive
 except Exception:
@@ -168,6 +169,7 @@ try:
         if not isinstance(ck, dict) or "actor_state_dict" not in ck:
             return _prev_runner_load(self, path, *args, **kwargs)
         om = self.env.unwrapped.observation_manager
+
         def _groups_map(groups):
             dim, index = 0, []
             for g in groups:
@@ -177,6 +179,7 @@ try:
                 index += [dim + i for i in gidx]
                 dim += gdim
             return dim, index
+
         a_groups = list(self.alg.actor.obs_groups)
         a_dim, _ = _groups_map(a_groups)
         if not (_lc.is_legacy_actor(ck["actor_state_dict"]) and a_dim == _layout.OBS_LEN):
@@ -186,11 +189,15 @@ try:
         c_dim, c_idx = _groups_map(list(self.alg.critic.obs_groups))
         c_old = ck["critic_state_dict"]["mlp.0.weight"].shape[1]
         if len(c_idx) != c_old:
-            raise ValueError(f"legacy critic has {c_old} inputs, the mouth-less mapping of this env's critic gives "
-                             f"{len(c_idx)}: the critic obs terms changed beyond the mouth")
+            raise ValueError(
+                f"legacy critic has {c_old} inputs, the mouth-less mapping of this env's critic gives "
+                f"{len(c_idx)}: the critic obs terms changed beyond the mouth"
+            )
         out_idx = _layout.legacy_action_index()
         new = dict(ck)
-        new["actor_state_dict"] = _lc.extend_state_dict(ck["actor_state_dict"], a_dim, a_idx, _layout.ACTION_LEN, out_idx)
+        new["actor_state_dict"] = _lc.extend_state_dict(
+            ck["actor_state_dict"], a_dim, a_idx, _layout.ACTION_LEN, out_idx
+        )
         new["critic_state_dict"] = _lc.extend_state_dict(ck["critic_state_dict"], c_dim, c_idx)
         ea = _lc.verify_extension(ck["actor_state_dict"], new["actor_state_dict"], a_idx, out_idx)
         ec = _lc.verify_extension(ck["critic_state_dict"], new["critic_state_dict"], c_idx, None)
@@ -198,8 +205,9 @@ try:
         if "optimizer_state_dict" in ck:
             maps = {
                 tuple(ck["actor_state_dict"]["mlp.0.weight"].shape): lambda t: _lc._scatter_cols(t, a_dim, a_idx, 0.0),
-                (_layout.LEGACY_ACTION_LEN, ck["actor_state_dict"]["mlp.6.weight"].shape[1]):
-                    lambda t: _lc._scatter_rows(t, _layout.ACTION_LEN, out_idx, 0.0),
+                (_layout.LEGACY_ACTION_LEN, ck["actor_state_dict"]["mlp.6.weight"].shape[1]): lambda t: (
+                    _lc._scatter_rows(t, _layout.ACTION_LEN, out_idx, 0.0)
+                ),
                 (_layout.LEGACY_ACTION_LEN,): lambda t: _lc._scatter_rows(t, _layout.ACTION_LEN, out_idx, 0.0),
                 tuple(ck["critic_state_dict"]["mlp.0.weight"].shape): lambda t: _lc._scatter_cols(t, c_dim, c_idx, 0.0),
             }
@@ -207,9 +215,11 @@ try:
             new["optimizer_state_dict"] = _lc.extend_optimizer_state(ck["optimizer_state_dict"], maps)
         tmp = _tempfile.NamedTemporaryFile(suffix="_mouth_extended.pt", delete=False)
         torch.save(new, tmp.name)
-        print(f"[mdp] Patch 6: LEGACY checkpoint {path} (61->14) extended to {a_dim}->{_layout.ACTION_LEN} "
-              f"(critic {c_old}->{c_dim}); function-preserving (max diff actor {ea:.1e}, critic {ec:.1e}); "
-              "mouth inputs ignored, mouth action 0 at start")
+        print(
+            f"[mdp] Patch 6: LEGACY checkpoint {path} (61->14) extended to {a_dim}->{_layout.ACTION_LEN} "
+            f"(critic {c_old}->{c_dim}); function-preserving (max diff actor {ea:.1e}, critic {ec:.1e}); "
+            "mouth inputs ignored, mouth action 0 at start"
+        )
         return _prev_runner_load(self, tmp.name, *args, **kwargs)
 
     _MjlabRunner.load = _load_with_legacy_extension

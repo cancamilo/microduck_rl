@@ -44,9 +44,7 @@ def _posture_height(
     blend = _posture_blend(env, command_name)
     target_z = stand_z + blend * (sit_z - stand_z)
     asset = env.scene["robot"]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     return target_z, z
 
 
@@ -75,7 +73,7 @@ def posture_pose_match(
         return torch.exp(-(((joint_pos - target) / std) ** 2).mean(dim=-1))
     if reduce != "mean":
         raise ValueError(f"posture_pose_match: unknown reduce {reduce!r}")
-    return torch.exp(-((joint_pos - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((joint_pos - target) / std) ** 2)).mean(dim=-1)
 
 
 def posture_pose_l1(
@@ -104,7 +102,7 @@ def posture_height_gaussian(
     """Gaussian on trunk z against the commanded posture's target height."""
     del asset_cfg  # trunk z read via _posture_height
     target_z, z = _posture_height(env, command_name, sit_z, stand_z)
-    return torch.exp(-((z - target_z) / std) ** 2)
+    return torch.exp(-(((z - target_z) / std) ** 2))
 
 
 def posture_height_l1(
@@ -160,7 +158,7 @@ def posture_composite(
     _, target = _posture_targets(env, asset, command_name, sit_overrides)
     target_z, z = _posture_height(env, command_name, sit_z, stand_z)
 
-    height_score = torch.exp(-((z - target_z) / height_std) ** 2)
+    height_score = torch.exp(-(((z - target_z) / height_std) ** 2))
 
     quat = asset.data.root_link_quat_w
     tilt_sq = 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
@@ -249,9 +247,7 @@ def posture_rise_bootstrap(
     """
     asset = env.scene[asset_cfg.name]
     sit = env.command_manager.get_command(command_name)[:, 0]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     vz = torch.nan_to_num(asset.data.root_link_lin_vel_w[:, 2], nan=0.0)
     return torch.clamp(vz, min=0.0, max=max_vz) * (z < max_height).float() * (1.0 - sit)
 

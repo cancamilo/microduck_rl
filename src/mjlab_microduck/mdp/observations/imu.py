@@ -100,7 +100,7 @@ def raw_accelerometer(
 
     # Read accelerometer data (specific force measured by sensor)
     # Shape: (num_envs, 3)
-    accel_raw = asset.data.data.sensordata[:, sensor_adr:sensor_adr+3]
+    accel_raw = asset.data.data.sensordata[:, sensor_adr : sensor_adr + 3]
 
     # MuJoCo accelerometer measures specific force (like real sensor)
     # Negate to match convention: when at rest upright, should point down
@@ -111,7 +111,7 @@ def raw_accelerometer(
     accel_normalized = torch.where(
         accel_norm > 0.1,
         accel_negated / accel_norm,
-        asset.data.projected_gravity_b  # Fallback to projected gravity
+        asset.data.projected_gravity_b,  # Fallback to projected gravity
     )
 
     return accel_normalized

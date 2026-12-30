@@ -54,9 +54,7 @@ def terrain_levels_slope(env: ManagerBasedRlEnv, env_ids: torch.Tensor) -> torch
     terrain_generator = terrain.cfg.terrain_generator
     assert terrain_generator is not None
 
-    distance = (
-        asset.data.root_link_pos_w[env_ids, 0] - env.scene.env_origins[env_ids, 0]
-    )
+    distance = asset.data.root_link_pos_w[env_ids, 0] - env.scene.env_origins[env_ids, 0]
     move_up, move_down = slope_move_masks(distance, terrain_generator.size[0])
     terrain.update_env_origins(env_ids, move_up, move_down)
     return torch.mean(terrain.terrain_levels.float())

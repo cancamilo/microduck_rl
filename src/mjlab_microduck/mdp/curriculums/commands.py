@@ -28,8 +28,9 @@ def standing_envs_curriculum(
     """
     del env_ids  # Unused
 
-    from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
     from typing import cast
+
+    from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
     command_term = env.command_manager.get_term(command_name)
     assert command_term is not None, f"Command term '{command_name}' not found"
@@ -118,8 +119,9 @@ def velocity_command_ranges_curriculum(
     """
     del env_ids  # Unused
 
-    from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
     from typing import cast
+
+    from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
     command_term = env.command_manager.get_term(command_name)
     assert command_term is not None, f"Command term '{command_name}' not found"

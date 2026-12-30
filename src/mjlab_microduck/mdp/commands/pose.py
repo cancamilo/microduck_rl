@@ -7,7 +7,6 @@ from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.managers import CommandTermCfg
 from mjlab.managers.command_manager import CommandTerm
 
-
 # --------------------------------------------------------------------------- #
 # Unified pose command machinery                                               #
 # --------------------------------------------------------------------------- #
@@ -32,8 +31,6 @@ from mjlab.managers.command_manager import CommandTerm
 #                           body_roll, body_pitch, body_yaw]
 # Total policy obs becomes 61D (51 - 3 + 13).
 # --------------------------------------------------------------------------- #
-
-
 
 
 class UniformPoseCommand(CommandTerm):
@@ -79,12 +76,14 @@ class UniformPoseCommand(CommandTerm):
                 self._command[env_ids[zero_mask]] = 0.0
             else:
                 self._command[env_ids[zero_mask]] = torch.tensor(
-                    self.cfg.idle_value, device=self.device, dtype=self._command.dtype)
+                    self.cfg.idle_value, device=self.device, dtype=self._command.dtype
+                )
 
 
 @dataclass(kw_only=True)
 class UniformPoseCommandCfg(CommandTermCfg):
     """Per-dim uniform ranges; builds a UniformPoseCommand."""
+
     # Tuple of (lo, hi) per dim. Length defines the command dim.
     ranges: tuple[tuple[float, float], ...] = ()
     # Probability that a resample yields the exact idle command: all zeros, or

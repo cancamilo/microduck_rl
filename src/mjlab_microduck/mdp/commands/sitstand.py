@@ -6,7 +6,6 @@ import torch
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommand, UniformVelocityCommandCfg
 
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Sit↔Stand posture command + posture-conditioned rewards (sitstand env).
 #
@@ -75,13 +74,10 @@ class SitStandCommand(UniformVelocityCommand):
 
     def _alpha_from_height(self) -> torch.Tensor:
         z = torch.nan_to_num(
-            self.robot.data.root_link_pos_w[:, 2]
-            - self._env_ref.scene.terrain.env_origins[:, 2],
+            self.robot.data.root_link_pos_w[:, 2] - self._env_ref.scene.terrain.env_origins[:, 2],
             nan=self._stand_z,
         )
-        return torch.clamp(
-            (self._stand_z - z) / max(self._stand_z - self._sit_z, 1e-6), 0.0, 1.0
-        )
+        return torch.clamp((self._stand_z - z) / max(self._stand_z - self._sit_z, 1e-6), 0.0, 1.0)
 
     def compute(self, dt: float) -> None:
         super().compute(dt)

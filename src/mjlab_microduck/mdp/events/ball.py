@@ -49,9 +49,7 @@ def reset_ball_in_front_of_foot(
     pose[:, 2] = env.scene.terrain.env_origins[env_ids, 2] + ball_radius
     pose[:, 3] = 1.0  # identity quat
     ball.write_root_link_pose_to_sim(pose, env_ids)
-    ball.write_root_link_velocity_to_sim(
-        torch.zeros(n, 6, device=env.device), env_ids
-    )
+    ball.write_root_link_velocity_to_sim(torch.zeros(n, 6, device=env.device), env_ids)
 
     kick_dir = _ball_kick_dir(env)
     kick_dir[env_ids, 0] = cos_y

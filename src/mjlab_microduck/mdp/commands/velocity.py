@@ -70,9 +70,7 @@ class VelocityCommandCommandOnly(UniformVelocityCommand):
 
         # Command linear velocity arrow (blue).
         cmd_lin_from = local_to_world(np.array([0, 0, z_offset]) * scale)
-        cmd_lin_to = local_to_world(
-            (np.array([0, 0, z_offset]) + np.array([cmd[0], cmd[1], 0])) * scale
-        )
+        cmd_lin_to = local_to_world((np.array([0, 0, z_offset]) + np.array([cmd[0], cmd[1], 0])) * scale)
         visualizer.add_arrow(cmd_lin_from, cmd_lin_to, color=(0.2, 0.2, 0.6, 0.6), width=0.015)
 
 
@@ -121,9 +119,7 @@ class RelativeHeadingVelocityCommand(VelocityCommandCommandOnly):
         super()._resample_command(env_ids)
         n = len(env_ids)
         # Sample random world-frame target heading uniformly in [-π, π]
-        self._target_heading_w[env_ids] = (
-            torch.rand(n, device=self.device) * 2.0 * math.pi - math.pi
-        )
+        self._target_heading_w[env_ids] = torch.rand(n, device=self.device) * 2.0 * math.pi - math.pi
         # Zero ang_vel slot; _update_command will fill it each step
         self.vel_command_b[env_ids, 2] = 0.0
 

@@ -7,7 +7,6 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 
-
 # =============================================================================
 # Backlash model — encoder-through-backlash joint observations
 # =============================================================================

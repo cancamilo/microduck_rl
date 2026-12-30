@@ -56,26 +56,17 @@ def head_pose_tracking(
         env._head_pose_neck_ids = torch.tensor(ids, device=env.device, dtype=torch.long)
         name_to_id = {n: i for i, n in enumerate(asset.joint_names)}
         bl = [name_to_id.get(f"passive_{n}_backlash") for n in names]
-        env._head_pose_bl_ids = torch.tensor(
-            [0 if b is None else b for b in bl], device=env.device, dtype=torch.long
-        )
-        env._head_pose_bl_mask = torch.tensor(
-            [0.0 if b is None else 1.0 for b in bl], device=env.device
-        )
+        env._head_pose_bl_ids = torch.tensor([0 if b is None else b for b in bl], device=env.device, dtype=torch.long)
+        env._head_pose_bl_mask = torch.tensor([0.0 if b is None else 1.0 for b in bl], device=env.device)
 
     neck_ids = env._head_pose_neck_ids
     joint_pos = asset.data.joint_pos
-    measured = (
-        joint_pos[:, neck_ids]
-        + joint_pos[:, env._head_pose_bl_ids] * env._head_pose_bl_mask
-    )
+    measured = joint_pos[:, neck_ids] + joint_pos[:, env._head_pose_bl_ids] * env._head_pose_bl_mask
     actual = measured - asset.data.default_joint_pos[:, neck_ids]
     err = actual - cmd
-    per_joint = torch.exp(-(err / std) ** 2)
+    per_joint = torch.exp(-((err / std) ** 2))
     if fine_std is not None:
-        per_joint = (1.0 - fine_weight) * per_joint + fine_weight * torch.exp(
-            -(err / fine_std) ** 2
-        )
+        per_joint = (1.0 - fine_weight) * per_joint + fine_weight * torch.exp(-((err / fine_std) ** 2))
     return per_joint.mean(dim=-1)
 
 
@@ -127,10 +118,7 @@ def head_pose_bias_penalty(
 
     neck_ids = env._head_pose_neck_ids
     joint_pos = asset.data.joint_pos
-    measured = (
-        joint_pos[:, neck_ids]
-        + joint_pos[:, env._head_pose_bl_ids] * env._head_pose_bl_mask
-    )
+    measured = joint_pos[:, neck_ids] + joint_pos[:, env._head_pose_bl_ids] * env._head_pose_bl_mask
     err = (measured - asset.data.default_joint_pos[:, neck_ids]) - cmd
 
     if gate_height_low is not None:
@@ -140,16 +128,17 @@ def head_pose_bias_penalty(
         )
         t = torch.clamp(
             (z - gate_height_low) / max(gate_height_high - gate_height_low, 1e-6),
-            0.0, 1.0,
+            0.0,
+            1.0,
         )
         gate = t * t * (3.0 - 2.0 * t)
         quat = asset.data.root_link_quat_w
         cos_tilt = 1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
         tilt_deg = torch.rad2deg(torch.acos(cos_tilt.clamp(-1.0, 1.0)))
         st = torch.clamp(
-            (gate_tilt_zero_deg - tilt_deg)
-            / max(gate_tilt_zero_deg - gate_tilt_full_deg, 1e-6),
-            0.0, 1.0,
+            (gate_tilt_zero_deg - tilt_deg) / max(gate_tilt_zero_deg - gate_tilt_full_deg, 1e-6),
+            0.0,
+            1.0,
         )
         gate = gate * (st * st * (3.0 - 2.0 * st))
         err = err * gate.unsqueeze(-1)
@@ -202,20 +191,20 @@ def body_pose_tracking_6d(
     # ZYX Euler from quat.
     quat = asset.data.root_link_quat_w
     qw, qx, qy, qz = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
-    roll  = torch.atan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy))
+    roll = torch.atan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy))
     pitch = torch.asin(torch.clamp(2.0 * (qw * qy - qz * qx), -1.0, 1.0))
-    yaw   = torch.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+    yaw = torch.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
 
-    roll_err  = roll  - droll
+    roll_err = roll - droll
     pitch_err = pitch - dpitch
-    yaw_err   = wrap_to_pi(yaw - dyaw)
+    yaw_err = wrap_to_pi(yaw - dyaw)
 
-    r_x = torch.exp(-(x_err / xy_std) ** 2)
-    r_y = torch.exp(-(y_err / xy_std) ** 2)
-    r_z = torch.exp(-(z_err / z_std) ** 2)
-    r_r = torch.exp(-(roll_err  / angle_std) ** 2)
-    r_p = torch.exp(-(pitch_err / angle_std) ** 2)
-    r_w = torch.exp(-(yaw_err   / angle_std) ** 2)
+    r_x = torch.exp(-((x_err / xy_std) ** 2))
+    r_y = torch.exp(-((y_err / xy_std) ** 2))
+    r_z = torch.exp(-((z_err / z_std) ** 2))
+    r_r = torch.exp(-((roll_err / angle_std) ** 2))
+    r_p = torch.exp(-((pitch_err / angle_std) ** 2))
+    r_w = torch.exp(-((yaw_err / angle_std) ** 2))
 
     return (r_x + r_y + r_z + r_r + r_p + r_w) / 6.0
 
@@ -261,20 +250,20 @@ def body_pose_tracking_locomotion(
     quat = asset.data.root_link_quat_w
     qw, qx, qy, qz = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
     trunk_yaw = torch.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
-    roll  = torch.atan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy))
+    roll = torch.atan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy))
     pitch = torch.asin(torch.clamp(2.0 * (qw * qy - qz * qx), -1.0, 1.0))
 
     # Feet centroid in world frame.
-    foot_pos = asset.data.site_pos_w[:, feet_cfg.site_ids]   # (N, 2, 3)
-    foot_quat = asset.data.site_quat_w[:, feet_cfg.site_ids] # (N, 2, 4)
-    feet_centroid = foot_pos.mean(dim=1)                     # (N, 3)
+    foot_pos = asset.data.site_pos_w[:, feet_cfg.site_ids]  # (N, 2, 3)
+    foot_quat = asset.data.site_quat_w[:, feet_cfg.site_ids]  # (N, 2, 4)
+    feet_centroid = foot_pos.mean(dim=1)  # (N, 3)
 
     # Trunk xy in body frame relative to feet centroid (rotate world Δxy by −yaw).
     dx_w = pos_w[:, 0] - feet_centroid[:, 0]
     dy_w = pos_w[:, 1] - feet_centroid[:, 1]
     cos_y = torch.cos(trunk_yaw)
     sin_y = torch.sin(trunk_yaw)
-    x_body =  cos_y * dx_w + sin_y * dy_w
+    x_body = cos_y * dx_w + sin_y * dy_w
     y_body = -sin_y * dx_w + cos_y * dy_w
 
     # Z relative to spawn-origin terrain height (still in world).
@@ -289,19 +278,19 @@ def body_pose_tracking_locomotion(
     foot_yaws = torch.atan2(2.0 * (fqw * fqz + fqx * fqy), 1.0 - 2.0 * (fqy * fqy + fqz * fqz))  # (N, 2)
     mean_foot_yaw = torch.atan2(torch.sin(foot_yaws).mean(dim=1), torch.cos(foot_yaws).mean(dim=1))
 
-    x_err     = x_body - dx
-    y_err     = y_body - dy
-    z_err     = z_world - (nominal_height + dz)
-    roll_err  = roll  - droll
+    x_err = x_body - dx
+    y_err = y_body - dy
+    z_err = z_world - (nominal_height + dz)
+    roll_err = roll - droll
     pitch_err = pitch - dpitch
-    yaw_err   = wrap_to_pi(trunk_yaw - mean_foot_yaw - dyaw)
+    yaw_err = wrap_to_pi(trunk_yaw - mean_foot_yaw - dyaw)
 
-    r_x = torch.exp(-(x_err / xy_std) ** 2)
-    r_y = torch.exp(-(y_err / xy_std) ** 2)
-    r_z = torch.exp(-(z_err / z_std) ** 2)
-    r_r = torch.exp(-(roll_err  / angle_std) ** 2)
-    r_p = torch.exp(-(pitch_err / angle_std) ** 2)
-    r_w = torch.exp(-(yaw_err   / angle_std) ** 2)
+    r_x = torch.exp(-((x_err / xy_std) ** 2))
+    r_y = torch.exp(-((y_err / xy_std) ** 2))
+    r_z = torch.exp(-((z_err / z_std) ** 2))
+    r_r = torch.exp(-((roll_err / angle_std) ** 2))
+    r_p = torch.exp(-((pitch_err / angle_std) ** 2))
+    r_w = torch.exp(-((yaw_err / angle_std) ** 2))
 
     # Per-axis weighted mean. Pass axis_weights=(0,0,1,1,1,1) to disable xy
     # tracking — useful when xy lean is mechanically coupled to pitch/roll on
@@ -309,7 +298,7 @@ def body_pose_tracking_locomotion(
     # learnable objective.
     wx, wy, wz, wr, wp, wyaw = axis_weights
     total_w = wx + wy + wz + wr + wp + wyaw
-    reward = (wx*r_x + wy*r_y + wz*r_z + wr*r_r + wp*r_p + wyaw*r_w) / max(total_w, 1e-6)
+    reward = (wx * r_x + wy * r_y + wz * r_z + wr * r_r + wp * r_p + wyaw * r_w) / max(total_w, 1e-6)
 
     # Optional gate: when vel_gate_command_name is set, scale the reward by a
     # Gaussian on the velocity command's magnitude. With vel_gate_std ≈ 0.1,
@@ -322,7 +311,7 @@ def body_pose_tracking_locomotion(
         # leaves body pose meaningful, but walking forward/sideways doesn't.
         vel_cmd = env.command_manager.get_command(vel_gate_command_name)  # (N, 3)
         vel_mag = torch.linalg.vector_norm(vel_cmd[:, :2], dim=-1)
-        gate = torch.exp(-(vel_mag / vel_gate_std) ** 2)
+        gate = torch.exp(-((vel_mag / vel_gate_std) ** 2))
         reward = reward * gate
     # Hard standing gate (pairs with StandingGatedPoseCommand): pays only in envs whose
     # twist command is a standing env — walking and turn-in-place envs get exactly 0,

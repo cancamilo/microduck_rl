@@ -8,7 +8,6 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 
-
 # ==============================================================================
 # Domain Randomization Events
 # ==============================================================================
@@ -147,16 +146,18 @@ def randomize_mass_and_inertia(
     scales = torch.rand(num_envs, num_bodies, device=env.device) * (scale_range[1] - scale_range[0]) + scale_range[0]
 
     # Store original values on first call
-    if not hasattr(env, '_original_mass_inertia'):
+    if not hasattr(env, "_original_mass_inertia"):
         env._original_mass_inertia = {
-            'mass': env.sim.model.body_mass[0, body_indices].clone(),
-            'inertia': env.sim.model.body_inertia[0, body_indices].clone(),
+            "mass": env.sim.model.body_mass[0, body_indices].clone(),
+            "inertia": env.sim.model.body_inertia[0, body_indices].clone(),
         }
 
     # Reset to original first (to prevent accumulation)
     original = env._original_mass_inertia
-    env.sim.model.body_mass[env_ids[:, None], body_indices] = original['mass'].unsqueeze(0).expand(num_envs, -1)
-    env.sim.model.body_inertia[env_ids[:, None], body_indices] = original['inertia'].unsqueeze(0).expand(num_envs, -1, -1)
+    env.sim.model.body_mass[env_ids[:, None], body_indices] = original["mass"].unsqueeze(0).expand(num_envs, -1)
+    env.sim.model.body_inertia[env_ids[:, None], body_indices] = (
+        original["inertia"].unsqueeze(0).expand(num_envs, -1, -1)
+    )
 
     # Apply same scale to both mass and inertia
     env.sim.model.body_mass[env_ids[:, None], body_indices] *= scales
@@ -170,10 +171,10 @@ def randomize_imu_orientation(
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ):
     """Randomize IMU sensor mounting orientation by small angles.
-    
+
     Simulates slight mounting errors or calibration offsets in the real robot.
     The IMU orientation is randomized by rotating around random axes by up to max_angle_deg.
-    
+
     Args:
         env: The environment
         env_ids: Environment IDs to randomize
@@ -184,49 +185,52 @@ def randomize_imu_orientation(
         env_ids = torch.arange(env.num_envs, device=env.device, dtype=torch.int)
     else:
         env_ids = env_ids.to(env.device, dtype=torch.int)
-    
+
     asset: Entity = env.scene[asset_cfg.name]
 
     # IMU site is the first site (index 0) in robot.xml
     # Sites: imu (0), left_foot (1), right_foot (2)
     site_id = 0
-    
+
     # Store original orientation on first call
-    if not hasattr(env, '_original_imu_quat'):
+    if not hasattr(env, "_original_imu_quat"):
         env._original_imu_quat = env.sim.model.site_quat[0, site_id].clone()
-    
+
     # Generate random rotations for each environment
     num_envs = len(env_ids)
     max_angle_rad = max_angle_deg * torch.pi / 180.0
-    
+
     # Random rotation angles [-max_angle, +max_angle] for each axis
     angles = (torch.rand(num_envs, 3, device=env.device) * 2 - 1) * max_angle_rad
-    
+
     # Convert Euler angles to quaternions (small angle approximation for efficiency)
     # For small angles: quat ≈ [1, θx/2, θy/2, θz/2]
     half_angles = angles / 2.0
     quats_delta = torch.zeros(num_envs, 4, device=env.device)
     quats_delta[:, 0] = 1.0  # w component
     quats_delta[:, 1:] = half_angles  # x, y, z components
-    
+
     # Normalize the quaternion
     quats_delta = quats_delta / torch.norm(quats_delta, dim=1, keepdim=True)
-    
+
     # Get original quaternion and apply delta rotation
     original_quat = env._original_imu_quat.unsqueeze(0).expand(num_envs, -1)
-    
+
     # Quaternion multiplication: q_new = q_delta * q_original
     # q1 * q2 = [w1*w2 - dot(v1,v2), w1*v2 + w2*v1 + cross(v1,v2)]
     w1, x1, y1, z1 = quats_delta[:, 0], quats_delta[:, 1], quats_delta[:, 2], quats_delta[:, 3]
     w2, x2, y2, z2 = original_quat[:, 0], original_quat[:, 1], original_quat[:, 2], original_quat[:, 3]
-    
-    new_quat = torch.stack([
-        w1*w2 - x1*x2 - y1*y2 - z1*z2,  # w
-        w1*x2 + x1*w2 + y1*z2 - z1*y2,  # x
-        w1*y2 - x1*z2 + y1*w2 + z1*x2,  # y
-        w1*z2 + x1*y2 - y1*x2 + z1*w2,  # z
-    ], dim=1)
-    
+
+    new_quat = torch.stack(
+        [
+            w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,  # w
+            w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,  # x
+            w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,  # y
+            w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,  # z
+        ],
+        dim=1,
+    )
+
     # Apply to the selected environments
     env.sim.model.site_quat[env_ids, site_id] = new_quat
 

@@ -199,7 +199,8 @@ def main() -> int:
         print("No baseline. Run `save` on the pre-change code first.")
         return 2
     changed = sorted(
-        name for name in saved.keys() | photos.keys()
+        name
+        for name in saved.keys() | photos.keys()
         if name not in saved or name not in photos or saved[name].read_text() != photos[name]
     )
     for name in changed[:10]:

@@ -4,7 +4,6 @@ import torch
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 
-
 _DEFAULT_ASSET_CFG = SceneEntityCfg("robot")
 
 

@@ -67,8 +67,8 @@ def air_time_adaptive(
     env: ManagerBasedRlEnv,
     sensor_name: str,
     command_name: str = "twist",
-    command_threshold: float = 0.01,    # below this: no reward (standing)
-    running_threshold: float = 0.5,     # above this: use running air-time window
+    command_threshold: float = 0.01,  # below this: no reward (standing)
+    running_threshold: float = 0.5,  # above this: use running air-time window
     walk_threshold_min: float = 0.10,
     walk_threshold_max: float = 0.25,
     run_threshold_min: float = 0.05,
@@ -126,7 +126,7 @@ def stillness_at_zero_command(
     is_standing_cmd = (total_speed < command_threshold).float()
 
     body_vel = torch.norm(asset.data.root_link_vel_w[:, :2], dim=1)
-    stillness = torch.exp(-body_vel ** 2 / vel_std ** 2)
+    stillness = torch.exp(-(body_vel**2) / vel_std**2)
 
     return is_standing_cmd * stillness
 
@@ -151,7 +151,7 @@ def joint_vel_l2_when_standing(
 
     leg_indices = list(_layout.LEGS)
     joint_vel = _servo_joint_vel(env, asset)[:, leg_indices]  # servo view (backlash / wheels interleave)
-    vel_sq = torch.sum(joint_vel ** 2, dim=-1)
+    vel_sq = torch.sum(joint_vel**2, dim=-1)
 
     return is_standing_cmd * vel_sq
 
@@ -226,7 +226,7 @@ def adaptive_pose_weight(
     # Compute weight: 1.0 when stationary, min_weight at high velocity
     # Use smooth transition via sigmoid-like function
     weight = min_weight + (1.0 - min_weight) * torch.exp(
-        -((vel_magnitude - velocity_threshold) / velocity_threshold).clamp(min=0.0) ** 2
+        -(((vel_magnitude - velocity_threshold) / velocity_threshold).clamp(min=0.0) ** 2)
     )
 
     return base_pose_reward * weight
@@ -248,7 +248,7 @@ def heading_tracking_reward(
     """
     cmd = env.command_manager.get_command(command_name)
     heading_error = cmd[:, 2]
-    return torch.exp(-(heading_error ** 2) / (std ** 2))
+    return torch.exp(-(heading_error**2) / (std**2))
 
 
 def heading_hold_reward(
@@ -283,7 +283,7 @@ def heading_hold_reward(
 
     err = yaw - env._heading_ref
     err = torch.atan2(torch.sin(err), torch.cos(err))  # wrap to [-π, π]
-    return torch.exp(-(err ** 2) / std ** 2)
+    return torch.exp(-(err**2) / std**2)
 
 
 class variable_posture_body_relaxed(_variable_posture):
@@ -303,10 +303,20 @@ class variable_posture_body_relaxed(_variable_posture):
         _, _, std_body = _resolve_names_values(data=cfg.params["std_body"], list_of_strings=joint_names)
         self.std_body = torch.tensor(std_body, device=env.device, dtype=torch.float32)
 
-    def __call__(self, env, std_standing, std_walking, std_running, asset_cfg, command_name,
-                 walking_threshold: float = 0.5, running_threshold: float = 1.5,
-                 std_body=None, body_command_name: str = "body_pose",
-                 body_active_axes: tuple[int, ...] = (2, 3, 4)) -> torch.Tensor:
+    def __call__(
+        self,
+        env,
+        std_standing,
+        std_walking,
+        std_running,
+        asset_cfg,
+        command_name,
+        walking_threshold: float = 0.5,
+        running_threshold: float = 1.5,
+        std_body=None,
+        body_command_name: str = "body_pose",
+        body_active_axes: tuple[int, ...] = (2, 3, 4),
+    ) -> torch.Tensor:
         del std_standing, std_walking, std_running, std_body
         asset: Entity = env.scene[asset_cfg.name]
         command = env.command_manager.get_command(command_name)
@@ -316,12 +326,16 @@ class variable_posture_body_relaxed(_variable_posture):
         running = speed >= running_threshold
         body = env.command_manager.get_command(body_command_name)[:, list(body_active_axes)]
         body_active = standing & (body.abs().amax(dim=1) > 0.0)
-        std = (self.std_standing * (standing & ~body_active).float().unsqueeze(1)
-               + self.std_body * body_active.float().unsqueeze(1)
-               + self.std_walking * walking.float().unsqueeze(1)
-               + self.std_running * running.float().unsqueeze(1))
-        err2 = torch.square(asset.data.joint_pos[:, asset_cfg.joint_ids] - self.default_joint_pos[:, asset_cfg.joint_ids])
-        return torch.exp(-torch.mean(err2 / (std ** 2), dim=1))
+        std = (
+            self.std_standing * (standing & ~body_active).float().unsqueeze(1)
+            + self.std_body * body_active.float().unsqueeze(1)
+            + self.std_walking * walking.float().unsqueeze(1)
+            + self.std_running * running.float().unsqueeze(1)
+        )
+        err2 = torch.square(
+            asset.data.joint_pos[:, asset_cfg.joint_ids] - self.default_joint_pos[:, asset_cfg.joint_ids]
+        )
+        return torch.exp(-torch.mean(err2 / (std**2), dim=1))
 
 
 def track_yaw_rate_fine(
@@ -360,7 +374,11 @@ def upright_body_cmd_relative(
     taxed by the strongest posture term in the stack (2.0, std²=0.05 → a 10° tilt
     would cost 0.9/step, about what tracking that tilt pays)."""
     asset: Entity = env.scene[asset_cfg.name]
-    quat = asset.data.body_link_quat_w[:, asset_cfg.body_ids, :].squeeze(1) if asset_cfg.body_ids else asset.data.root_link_quat_w
+    quat = (
+        asset.data.body_link_quat_w[:, asset_cfg.body_ids, :].squeeze(1)
+        if asset_cfg.body_ids
+        else asset.data.root_link_quat_w
+    )
     g_b = quat_apply_inverse(quat, asset.data.gravity_vec_w)
     cmd = env.command_manager.get_command(command_name)
     roll, pitch = cmd[:, 3], cmd[:, 4]

@@ -6,7 +6,6 @@ from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 
 from mjlab_microduck import layout as _layout
 
-
 # Name patterns matching the 4 neck/head actuated joints. Used by head_pose
 # tracking reward and by UniformPoseCommand asset hookups.
 _NECK_JOINT_PATTERNS = [r".*neck_pitch.*", r".*head_pitch.*", r".*head_yaw.*", r".*head_roll.*"]

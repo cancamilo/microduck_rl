@@ -62,7 +62,7 @@ def crouch_glide_reward_from_values(
     """
     phase = (torch.atan2(cmd_sin, cmd_cos) / (2 * torch.pi)) % 1.0
     target = crouch_height_target(phase, height_low, height_high, hold_lo, hold_hi)
-    return torch.exp(-((com_height - target) / std) ** 2)
+    return torch.exp(-(((com_height - target) / std) ** 2))
 
 
 def crouch_glide_height_by_phase(
@@ -81,13 +81,17 @@ def crouch_glide_height_by_phase(
     l'origine du terrain, nan->0). La phase provient de la commande GroundPick.
     """
     asset: Entity = env.scene[asset_cfg.name]
-    com_height = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
+    com_height = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
     cmd = env.command_manager.get_command(command_name)
     return crouch_glide_reward_from_values(
-        com_height, cmd[:, 0], cmd[:, 1],
-        height_low, height_high, hold_lo, hold_hi, std,
+        com_height,
+        cmd[:, 0],
+        cmd[:, 1],
+        height_low,
+        height_high,
+        hold_lo,
+        hold_hi,
+        std,
     )
 
 
@@ -149,23 +153,21 @@ def _crouch_pose_error(
     asset: Entity = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
     phase = (torch.atan2(cmd[:, 1], cmd[:, 0]) / (2 * torch.pi)) % 1.0  # (B,)
-    blend = crouch_pose_blend(phase, descent_end, hold_end, rise_end)   # (B,) 0..1
+    blend = crouch_pose_blend(phase, descent_end, hold_end, rise_end)  # (B,) 0..1
 
     names = list(crouch_pose.keys())
     ids = [int(asset.find_joints([n])[0][0]) for n in names]
-    default = asset.data.default_joint_pos[:, ids]                     # (B,k)
+    default = asset.data.default_joint_pos[:, ids]  # (B,k)
 
-    stand = default.clone()                                            # source pose
+    stand = default.clone()  # source pose
     if stand_pose:
         for j, n in enumerate(names):
             if n in stand_pose:
                 stand[:, j] = stand_pose[n]
-    crouch = torch.tensor(
-        [crouch_pose[n] for n in names], device=env.device, dtype=default.dtype
-    ).unsqueeze(0)                                                     # (1,k)
+    crouch = torch.tensor([crouch_pose[n] for n in names], device=env.device, dtype=default.dtype).unsqueeze(0)  # (1,k)
 
-    target = stand + blend.unsqueeze(-1) * (crouch - stand)           # (B,k)
-    cur = asset.data.joint_pos[:, ids]                                # (B,k)
+    target = stand + blend.unsqueeze(-1) * (crouch - stand)  # (B,k)
+    cur = asset.data.joint_pos[:, ids]  # (B,k)
     return cur, target
 
 
@@ -187,10 +189,16 @@ def crouch_glide_pose_by_phase(
     crouching (target = crouch_pose) — symmetric by construction.
     """
     cur, target = _crouch_pose_error(
-        env, asset_cfg, command_name, crouch_pose or {},
-        descent_end, hold_end, rise_end, stand_pose,
+        env,
+        asset_cfg,
+        command_name,
+        crouch_pose or {},
+        descent_end,
+        hold_end,
+        rise_end,
+        stand_pose,
     )
-    return torch.exp(-((cur - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((cur - target) / std) ** 2)).mean(dim=-1)
 
 
 def crouch_glide_pose_l1(
@@ -209,8 +217,14 @@ def crouch_glide_pose_l1(
     pose even when the Gaussian above has saturated to ~0 far from it.
     """
     cur, target = _crouch_pose_error(
-        env, asset_cfg, command_name, crouch_pose or {},
-        descent_end, hold_end, rise_end, stand_pose,
+        env,
+        asset_cfg,
+        command_name,
+        crouch_pose or {},
+        descent_end,
+        hold_end,
+        rise_end,
+        stand_pose,
     )
     return -(cur - target).abs().mean(dim=-1)
 
@@ -237,4 +251,4 @@ def crouch_forward_lean(
     phase = (torch.atan2(cmd[:, 1], cmd[:, 0]) / (2 * torch.pi)) % 1.0
     gate = crouch_pose_blend(phase, descent_end, hold_end, rise_end)
     lean = asset.data.projected_gravity_b[:, 0]
-    return gate * torch.exp(-((lean - target_pitch) ** 2) / std ** 2)
+    return gate * torch.exp(-((lean - target_pitch) ** 2) / std**2)

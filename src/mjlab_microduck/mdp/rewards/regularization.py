@@ -10,9 +10,7 @@ from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 from mjlab_microduck.mdp.joints import _servo_joint_vel
 
 
-def joint_accelerations_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def joint_accelerations_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize joint accelerations using L2 squared norm.
     Joint accelerations are computed using finite differences of joint velocities.
@@ -31,7 +29,7 @@ def joint_accelerations_l2(
 
     # Get previous joint velocities (stored in asset data)
     # Note: This assumes the environment stores previous joint velocities
-    if not hasattr(asset.data, '_prev_joint_vel'):
+    if not hasattr(asset.data, "_prev_joint_vel"):
         # Initialize on first call
         asset.data._prev_joint_vel = joint_vel.clone()
         return torch.zeros(env.num_envs, device=env.device)
@@ -47,9 +45,7 @@ def joint_accelerations_l2(
     return torch.sum(torch.square(joint_acc), dim=1)
 
 
-def leg_action_rate_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def leg_action_rate_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize the rate of change of leg actions (action_t - action_{t-1}).
     Leg joints: layout.LEGS (10 joints).
@@ -66,7 +62,7 @@ def leg_action_rate_l2(
 
     # Get current and previous actions for leg joints only
     # Actions are stored in env (assuming the action is available)
-    if not hasattr(env, 'action_manager'):
+    if not hasattr(env, "action_manager"):
         return torch.zeros(env.num_envs, device=env.device)
 
     # Get the joint position action
@@ -76,7 +72,7 @@ def leg_action_rate_l2(
 
     leg_actions = actions[:, leg_joint_indices]
 
-    if not hasattr(env, '_prev_leg_actions'):
+    if not hasattr(env, "_prev_leg_actions"):
         env._prev_leg_actions = leg_actions.clone()
         return torch.zeros(env.num_envs, device=env.device)
 
@@ -86,9 +82,7 @@ def leg_action_rate_l2(
     return torch.sum(torch.square(action_rate), dim=1)
 
 
-def neck_action_rate_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def neck_action_rate_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize the rate of change of neck actions (action_t - action_{t-1}).
     Neck joints are indices 5-8 (4 joints total).
@@ -104,7 +98,7 @@ def neck_action_rate_l2(
     neck_joint_indices = list(_layout.NECK)
 
     # Get current and previous actions for neck joints only
-    if not hasattr(env, 'action_manager'):
+    if not hasattr(env, "action_manager"):
         return torch.zeros(env.num_envs, device=env.device)
 
     actions = env.action_manager.action
@@ -113,7 +107,7 @@ def neck_action_rate_l2(
 
     neck_actions = actions[:, neck_joint_indices]
 
-    if not hasattr(env, '_prev_neck_actions'):
+    if not hasattr(env, "_prev_neck_actions"):
         env._prev_neck_actions = neck_actions.clone()
         return torch.zeros(env.num_envs, device=env.device)
 
@@ -123,9 +117,7 @@ def neck_action_rate_l2(
     return torch.sum(torch.square(action_rate), dim=1)
 
 
-def leg_action_acceleration_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def leg_action_acceleration_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize leg action accelerations (action_t - 2*action_{t-1} + action_{t-2}).
     Leg joints: layout.LEGS (10 joints).
@@ -140,7 +132,7 @@ def leg_action_acceleration_l2(
     # Get leg joint indices
     leg_joint_indices = list(_layout.LEGS)
 
-    if not hasattr(env, 'action_manager'):
+    if not hasattr(env, "action_manager"):
         return torch.zeros(env.num_envs, device=env.device)
 
     actions = env.action_manager.action
@@ -149,7 +141,7 @@ def leg_action_acceleration_l2(
 
     leg_actions = actions[:, leg_joint_indices]
 
-    if not hasattr(env, '_prev_leg_actions_for_acc'):
+    if not hasattr(env, "_prev_leg_actions_for_acc"):
         env._prev_leg_actions_for_acc = leg_actions.clone()
         env._prev_prev_leg_actions_for_acc = leg_actions.clone()
         return torch.zeros(env.num_envs, device=env.device)
@@ -162,9 +154,7 @@ def leg_action_acceleration_l2(
     return torch.sum(torch.square(action_acc), dim=1)
 
 
-def neck_action_acceleration_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def neck_action_acceleration_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize neck action accelerations (action_t - 2*action_{t-1} + action_{t-2}).
     Neck joints are indices 5-8 (4 joints total).
@@ -179,7 +169,7 @@ def neck_action_acceleration_l2(
     # Get neck joint indices
     neck_joint_indices = list(_layout.NECK)
 
-    if not hasattr(env, 'action_manager'):
+    if not hasattr(env, "action_manager"):
         return torch.zeros(env.num_envs, device=env.device)
 
     actions = env.action_manager.action
@@ -188,7 +178,7 @@ def neck_action_acceleration_l2(
 
     neck_actions = actions[:, neck_joint_indices]
 
-    if not hasattr(env, '_prev_neck_actions_for_acc'):
+    if not hasattr(env, "_prev_neck_actions_for_acc"):
         env._prev_neck_actions_for_acc = neck_actions.clone()
         env._prev_prev_neck_actions_for_acc = neck_actions.clone()
         return torch.zeros(env.num_envs, device=env.device)
@@ -201,9 +191,7 @@ def neck_action_acceleration_l2(
     return torch.sum(torch.square(action_acc), dim=1)
 
 
-def neck_joint_vel_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def neck_joint_vel_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize neck joint velocities to keep head stable.
     Neck joints are indices 5-8 (4 joints total).
@@ -227,9 +215,7 @@ def neck_joint_vel_l2(
     return torch.sum(torch.square(neck_joint_vel), dim=1)
 
 
-def leg_joint_vel_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def leg_joint_vel_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize leg joint velocities to encourage smoother, less dynamic motion.
     Leg joints: layout.LEGS (10 joints).
@@ -297,9 +283,7 @@ def neck_joint_pos_l2(
     return torch.sum(torch.square(error), dim=1)
 
 
-def joint_torques_l2(
-    env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
-) -> torch.Tensor:
+def joint_torques_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
     """
     Penalize actuator forces (torques) to encourage energy-efficient motion.
 
@@ -334,7 +318,7 @@ def joint_torque_rate_l2(
     asset: Entity = env.scene[asset_cfg.name]
     current = asset.data.actuator_force  # (num_envs, num_actuators)
 
-    if not hasattr(env, '_prev_actuator_forces'):
+    if not hasattr(env, "_prev_actuator_forces"):
         env._prev_actuator_forces = current.clone()
         return torch.zeros(env.num_envs, device=env.device)
 

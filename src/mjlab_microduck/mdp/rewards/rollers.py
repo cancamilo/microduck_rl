@@ -63,8 +63,8 @@ def feet_flat_penalty(
     without dim computes a scalar over all envs × 3 dims, making the vector
     ~1/sqrt(num_envs) in magnitude → penalty ~num_envs times too small.
     """
-    from mjlab.utils.lab_api.math import quat_apply_inverse
     import torch.nn.functional as F
+    from mjlab.utils.lab_api.math import quat_apply_inverse
 
     asset: Entity = env.scene[asset_cfg.name]
     gravity_w_n = F.normalize(asset.data.gravity_vec_w, dim=-1)  # (B, 3), unit vector per env
@@ -77,6 +77,7 @@ def feet_flat_penalty(
 
     if sensor_name is not None:
         from mjlab.sensor import ContactSensor
+
         sensor: ContactSensor = env.scene[sensor_name]
         contact_time = sensor.data.current_contact_time  # (B, N_feet)
         assert contact_time is not None
@@ -172,11 +173,11 @@ def coasting_reward(
     cmd = env.command_manager.get_command(command_name)
     vel_b = env.scene["robot"].data.root_link_lin_vel_b[:, :2]
     vel_error = torch.sum(torch.square(cmd[:, :2] - vel_b), dim=1)
-    at_speed = torch.exp(-vel_error / vel_std ** 2)
+    at_speed = torch.exp(-vel_error / vel_std**2)
 
     asset: Entity = env.scene[asset_cfg.name]
     joint_vel_sq = torch.sum(torch.square(asset.data.joint_vel[:, asset_cfg.joint_ids]), dim=1)
-    stillness = torch.exp(-joint_vel_sq / stillness_std ** 2)
+    stillness = torch.exp(-joint_vel_sq / stillness_std**2)
 
     return at_speed * stillness
 
@@ -198,7 +199,7 @@ def braking_reward(
     cmd_x = cmd[:, 0]
     braking_strength = torch.clamp(-cmd_x, min=0.0)
     fwd_vel = env.scene["robot"].data.root_link_lin_vel_b[:, 0]
-    stopped = torch.exp(-(fwd_vel.clamp(min=0.0) ** 2) / (vel_std ** 2))
+    stopped = torch.exp(-(fwd_vel.clamp(min=0.0) ** 2) / (vel_std**2))
     return braking_strength * stopped
 
 
@@ -237,7 +238,7 @@ def contact_frequency_penalty(
     contacts = sensor.data.found[:, :2]  # (num_envs, 2)
 
     # Initialize tracking if needed
-    if not hasattr(env, '_contact_change_count'):
+    if not hasattr(env, "_contact_change_count"):
         env._contact_change_count = torch.zeros(env.num_envs, device=env.device)
         env._contact_change_timer = torch.zeros(env.num_envs, device=env.device)
         env._prev_contacts_for_freq = contacts.clone()
@@ -295,6 +296,7 @@ def skating_air_time_reward(
     it to forbid a frantic high-cadence flutter.
     """
     from mjlab.sensor import ContactSensor
+
     sensor: ContactSensor = env.scene[sensor_name]
     current_air_time = sensor.data.current_air_time
     assert current_air_time is not None
@@ -350,6 +352,7 @@ def single_support_reward(
     anti-swizzle signal is skating_air_time — the swizzle never lifts a foot.
     """
     from mjlab.sensor import ContactSensor
+
     sensor: ContactSensor = env.scene[sensor_name]
     contact_time = sensor.data.current_contact_time  # (num_envs, num_feet)
     assert contact_time is not None
@@ -372,9 +375,7 @@ def glide_reward(
     command_name: str,
     vel_ref: float = 0.2,
     stillness_std: float = 5.0,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg(
-        "robot", joint_names=(r".*(hip|knee|ankle).*",)
-    ),
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(r".*(hip|knee|ankle).*",)),
 ) -> torch.Tensor:
     """Reward the GLIDE phase of a stride: coast on ONE blade with quiet legs.
 
@@ -394,6 +395,7 @@ def glide_reward(
     - active on push/coast only (cmd_x >= 0); silent on brake.
     """
     from mjlab.sensor import ContactSensor
+
     sensor: ContactSensor = env.scene[sensor_name]
     contact_time = sensor.data.current_contact_time  # (num_envs, num_feet)
     assert contact_time is not None
@@ -404,10 +406,8 @@ def glide_reward(
         forward_gate = torch.ones(env.num_envs, device=env.device)
 
     asset: Entity = env.scene[asset_cfg.name]
-    joint_vel_sq = torch.sum(
-        torch.square(asset.data.joint_vel[:, asset_cfg.joint_ids]), dim=1
-    )
-    stillness = torch.exp(-joint_vel_sq / stillness_std ** 2)
+    joint_vel_sq = torch.sum(torch.square(asset.data.joint_vel[:, asset_cfg.joint_ids]), dim=1)
+    stillness = torch.exp(-joint_vel_sq / stillness_std**2)
 
     cmd_x = env.command_manager.get_command(command_name)[:, 0]
     active = (cmd_x >= 0.0).float()
@@ -456,6 +456,7 @@ def grounded_reward(
     backward — the swizzle env drives cmd_x < 0 as "go backward").
     """
     from mjlab.sensor import ContactSensor
+
     sensor: ContactSensor = env.scene[sensor_name]
     contact_time = sensor.data.current_contact_time  # (num_envs, num_feet)
     assert contact_time is not None
@@ -481,6 +482,7 @@ def gait_symmetry_penalty(
     asymmetry of a real stride (one foot swinging now) is fine.
     """
     from mjlab.sensor import ContactSensor
+
     sensor: ContactSensor = env.scene[sensor_name]
     air = sensor.data.current_air_time  # (N, num_feet)
     assert air is not None
@@ -515,4 +517,4 @@ def forward_lean_reward(
     cmd_x = env.command_manager.get_command(command_name)[:, 0]
     forward_lean = asset.data.projected_gravity_b[:, 0]
     push = torch.clamp(cmd_x, min=0.0)
-    return push * torch.exp(-((forward_lean - target_pitch) ** 2) / (std ** 2))
+    return push * torch.exp(-((forward_lean - target_pitch) ** 2) / (std**2))

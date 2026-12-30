@@ -73,16 +73,14 @@ def _kick_pose_error(
     ids = [int(asset.find_joints([n])[0][0]) for n in names]
 
     def vec(d):
-        return torch.tensor([d[n] for n in names], device=env.device,
-                            dtype=asset.data.joint_pos.dtype)
+        return torch.tensor([d[n] for n in names], device=env.device, dtype=asset.data.joint_pos.dtype)
 
     stand_v, back_v, fwd_v = vec(stand_pose), vec(back_pose), vec(forward_pose)
 
     cmd = env.command_manager.get_command(command_name)
     phase = (torch.atan2(cmd[:, 1], cmd[:, 0]) / (2 * torch.pi)) % 1.0  # (B,)
-    target = kick_pose_target(phase, stand_v, back_v, fwd_v,
-                              windup_end, kick_end, return_end)          # (B,k)
-    cur = asset.data.joint_pos[:, ids]                                   # (B,k)
+    target = kick_pose_target(phase, stand_v, back_v, fwd_v, windup_end, kick_end, return_end)  # (B,k)
+    cur = asset.data.joint_pos[:, ids]  # (B,k)
     return cur, target
 
 
@@ -107,10 +105,18 @@ def kick_pose_track(
     tracée lâche pour la laisser équilibrer).
     """
     cur, target = _kick_pose_error(
-        env, asset_cfg, command_name, stand_pose or {}, back_pose or {},
-        forward_pose or {}, windup_end, kick_end, return_end, joint_names,
+        env,
+        asset_cfg,
+        command_name,
+        stand_pose or {},
+        back_pose or {},
+        forward_pose or {},
+        windup_end,
+        kick_end,
+        return_end,
+        joint_names,
     )
-    return torch.exp(-((cur - target) / std) ** 2).mean(dim=-1)
+    return torch.exp(-(((cur - target) / std) ** 2)).mean(dim=-1)
 
 
 def kick_pose_track_l1(
@@ -127,8 +133,16 @@ def kick_pose_track_l1(
 ) -> torch.Tensor:
     """Bootstrap L1 vers la cible interpolée (gradient constant, pénalité<=0)."""
     cur, target = _kick_pose_error(
-        env, asset_cfg, command_name, stand_pose or {}, back_pose or {},
-        forward_pose or {}, windup_end, kick_end, return_end, joint_names,
+        env,
+        asset_cfg,
+        command_name,
+        stand_pose or {},
+        back_pose or {},
+        forward_pose or {},
+        windup_end,
+        kick_end,
+        return_end,
+        joint_names,
     )
     return -(cur - target).abs().mean(dim=-1)
 
@@ -177,7 +191,7 @@ def com_over_support_foot(
     foot_id = asset_cfg.site_ids[0]
     foot_xy = asset.data.site_pos_w[:, foot_id, :2]
     dist2 = ((com_xy - foot_xy) ** 2).sum(dim=-1)
-    reward = torch.exp(-dist2 / (std ** 2))
+    reward = torch.exp(-dist2 / (std**2))
 
     cmd = env.command_manager.get_command(command_name)
     phase = (torch.atan2(cmd[:, 1], cmd[:, 0]) / (2 * torch.pi)) % 1.0

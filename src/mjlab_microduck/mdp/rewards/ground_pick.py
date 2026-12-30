@@ -11,10 +11,10 @@ from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 from mjlab_microduck.mdp.joints import _servo_default_joint_pos, _servo_joint_pos, _servo_joint_vel
 from mjlab_microduck.mdp.rewards.poses import phase_pose_blend
 
-
 # ==============================================================================
 # Ground Pick Rewards
 # ==============================================================================
+
 
 def mouth_ground_proximity(
     env: ManagerBasedRlEnv,
@@ -35,7 +35,7 @@ def mouth_ground_proximity(
     """
     asset = env.scene[asset_cfg.name]
     mouth_z = asset.data.site_pos_w[:, asset_cfg.site_ids[0], 2]  # (num_envs,)
-    proximity = torch.exp(-((mouth_z - target_height) / std) ** 2)
+    proximity = torch.exp(-(((mouth_z - target_height) / std) ** 2))
 
     # Approach weight: max(0, sin(2π*phase)) — peaks at 1 at phase=0.25, zero at 0 and 0.5
     cmd = env.command_manager.get_command(command_name)
@@ -87,14 +87,14 @@ def ground_pick_return_pose(
             to leg joints vs neck/head joints (call this reward twice).
     """
     asset = env.scene[asset_cfg.name]
-    joint_pos  = _servo_joint_pos(env, asset)        # (num_envs, n_servo_joints)
+    joint_pos = _servo_joint_pos(env, asset)  # (num_envs, n_servo_joints)
     default_pos = _servo_default_joint_pos(env, asset)
 
     if joint_indices is not None:
-        joint_pos   = joint_pos[:, joint_indices]
+        joint_pos = joint_pos[:, joint_indices]
         default_pos = default_pos[:, joint_indices]
 
-    pose_reward = torch.exp(-((joint_pos - default_pos) / std) ** 2).mean(dim=-1)
+    pose_reward = torch.exp(-(((joint_pos - default_pos) / std) ** 2)).mean(dim=-1)
 
     # Return weight: max(0, -sin(2π*phase)) — peaks at 1 at phase=0.75, zero at 0.5 and 1
     cmd = env.command_manager.get_command(command_name)
@@ -134,9 +134,7 @@ def ground_pick_return_upright(
 #   up-gate    = phase_rise_gate(phase, hold_end, rise_end)                      #
 #               0 avant la remontée -> 0..1 (remontée) -> 1 (repos debout)       #
 # --------------------------------------------------------------------------- #
-def phase_rise_gate(
-    phase: torch.Tensor, hold_end: float, rise_end: float
-) -> torch.Tensor:
+def phase_rise_gate(phase: torch.Tensor, hold_end: float, rise_end: float) -> torch.Tensor:
     """Gate montante pour le RETOUR : 0 avant hold_end, 0->1 sur [hold_end,
     rise_end), 1 après (repos debout)."""
     g = torch.zeros_like(phase)
@@ -164,7 +162,7 @@ def mouth_ground_proximity_phased(
     """mouth_ground_proximity gaté par la down-gate segmentée (descente+palier)."""
     asset = env.scene[asset_cfg.name]
     mouth_z = asset.data.site_pos_w[:, asset_cfg.site_ids[0], 2]
-    proximity = torch.exp(-((mouth_z - target_height) / std) ** 2)
+    proximity = torch.exp(-(((mouth_z - target_height) / std) ** 2))
     gate = phase_pose_blend(_gp_phase(env, command_name), descent_end, hold_end, rise_end)
     return gate * proximity
 
@@ -203,7 +201,7 @@ def ground_pick_return_pose_phased(
     if joint_indices is not None:
         joint_pos = joint_pos[:, joint_indices]
         default_pos = default_pos[:, joint_indices]
-    pose_reward = torch.exp(-((joint_pos - default_pos) / std) ** 2).mean(dim=-1)
+    pose_reward = torch.exp(-(((joint_pos - default_pos) / std) ** 2)).mean(dim=-1)
     gate = phase_rise_gate(_gp_phase(env, command_name), hold_end, rise_end)
     return gate * pose_reward
 
@@ -243,7 +241,7 @@ def neck_vel_descent_penalty(
     vel = _servo_joint_vel(env, asset)
     if joint_indices is not None:
         vel = vel[:, joint_indices]
-    cost = (vel ** 2).mean(dim=-1)
+    cost = (vel**2).mean(dim=-1)
     phase = _gp_phase(env, command_name)
     gate = (phase < hold_end).to(vel.dtype)  # descente + palier bas uniquement
     return gate * cost

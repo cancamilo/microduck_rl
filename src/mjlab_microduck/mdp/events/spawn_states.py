@@ -74,7 +74,7 @@ def randomize_base_orientation(
     root_quat_idx = 3  # Quaternion starts at index 3
 
     # Apply the randomized orientation to selected environments
-    env.sim.data.qpos[env_ids, root_quat_idx:root_quat_idx+4] = new_quat
+    env.sim.data.qpos[env_ids, root_quat_idx : root_quat_idx + 4] = new_quat
 
 
 def set_face_down_orientation(
@@ -100,14 +100,14 @@ def set_face_down_orientation(
     yaw = torch.rand(num, device=env.device) * 2 * np.pi - np.pi
     cy = torch.cos(yaw * 0.5)
     sy = torch.sin(yaw * 0.5)
-    s = 2.0 ** -0.5  # sqrt(2)/2
+    s = 2.0**-0.5  # sqrt(2)/2
 
     new_quat = torch.stack(
         [
-            s * cy,   # w
+            s * cy,  # w
             -s * sy,  # x
-            s * cy,   # y
-            s * sy,   # z
+            s * cy,  # y
+            s * sy,  # z
         ],
         dim=1,
     )
@@ -149,12 +149,12 @@ def set_random_prone_orientation(
     yaw = torch.rand(num, device=env.device) * 2 * np.pi - np.pi
     cy = torch.cos(yaw * 0.5)
     sy = torch.sin(yaw * 0.5)
-    s = 2.0 ** -0.5  # sqrt(2)/2
+    s = 2.0**-0.5  # sqrt(2)/2
 
-    face_down = torch.stack([ s * cy, -s * sy,  s * cy,  s * sy], dim=1)
-    face_up   = torch.stack([ s * cy,  s * sy, -s * cy,  s * sy], dim=1)
+    face_down = torch.stack([s * cy, -s * sy, s * cy, s * sy], dim=1)
+    face_up = torch.stack([s * cy, s * sy, -s * cy, s * sy], dim=1)
     sign = torch.where(torch.rand(num, device=env.device) < 0.5, 1.0, -1.0)
-    on_side  = torch.stack([ s * cy, sign * s * cy, sign * s * sy, s * sy], dim=1)
+    on_side = torch.stack([s * cy, sign * s * cy, sign * s * sy, s * sy], dim=1)
 
     u = torch.rand(num, device=env.device)
     side_mask = u < side_prob
@@ -212,24 +212,26 @@ def set_random_ground_state(
     num = len(env_ids)
 
     total = face_down_prob + face_up_prob + sitting_prob + standing_prob
-    p_fd  = face_down_prob / total
-    p_fu  = (face_down_prob + face_up_prob) / total
+    p_fd = face_down_prob / total
+    p_fu = (face_down_prob + face_up_prob) / total
     p_sit = (face_down_prob + face_up_prob + sitting_prob) / total
 
     yaw = torch.rand(num, device=env.device) * 2 * np.pi - np.pi
     cy = torch.cos(yaw * 0.5)
     sy = torch.sin(yaw * 0.5)
-    s = 2.0 ** -0.5  # sqrt(2)/2
+    s = 2.0**-0.5  # sqrt(2)/2
 
-    face_down = torch.stack([ s * cy, -s * sy,  s * cy,  s * sy], dim=1)
-    face_up   = torch.stack([ s * cy,  s * sy, -s * cy,  s * sy], dim=1)
+    face_down = torch.stack([s * cy, -s * sy, s * cy, s * sy], dim=1)
+    face_up = torch.stack([s * cy, s * sy, -s * cy, s * sy], dim=1)
     # Upright sitting: yaw-only by default, with optional ±sitting_tilt_max
     # pitch/roll noise so the policy doesn't overfit to perfectly-upright starts.
     if sitting_tilt_max > 0.0:
         pitch = (torch.rand(num, device=env.device) * 2 - 1) * sitting_tilt_max
-        roll  = (torch.rand(num, device=env.device) * 2 - 1) * sitting_tilt_max
-        cp = torch.cos(pitch * 0.5); sp = torch.sin(pitch * 0.5)
-        cr = torch.cos(roll  * 0.5); sr = torch.sin(roll  * 0.5)
+        roll = (torch.rand(num, device=env.device) * 2 - 1) * sitting_tilt_max
+        cp = torch.cos(pitch * 0.5)
+        sp = torch.sin(pitch * 0.5)
+        cr = torch.cos(roll * 0.5)
+        sr = torch.sin(roll * 0.5)
         # ZYX intrinsic Euler → quaternion (yaw * pitch * roll).
         sit_w = cr * cp * cy + sr * sp * sy
         sit_x = sr * cp * cy - cr * sp * sy
@@ -240,9 +242,9 @@ def set_random_ground_state(
         sitting = torch.stack([cy, torch.zeros_like(cy), torch.zeros_like(cy), sy], dim=1)
 
     u = torch.rand(num, device=env.device)
-    is_fd    = u < p_fd
-    is_fu    = (u >= p_fd) & (u < p_fu)
-    is_sit   = (u >= p_fu) & (u < p_sit)
+    is_fd = u < p_fd
+    is_fu = (u >= p_fd) & (u < p_fu)
+    is_sit = (u >= p_fu) & (u < p_sit)
     is_stand = u >= p_sit
 
     # Face-up partial-roll noise: rotate the supine pose about the body's long
@@ -281,21 +283,21 @@ def set_random_ground_state(
     # Sitting and standing share the same upright orientation (identity + optional
     # ±sitting_tilt_max); they differ only in trunk height and joint pose.
     new_quat = face_down.clone()
-    new_quat[is_fu]    = face_up[is_fu]
-    new_quat[is_sit]   = sitting[is_sit]
+    new_quat[is_fu] = face_up[is_fu]
+    new_quat[is_sit] = sitting[is_sit]
     new_quat[is_stand] = sitting[is_stand]
 
     # Random z per env: prone heights for face-down/up, low for sit, ~standing for stand.
     z_prone = torch.rand(num, device=env.device) * (prone_z_max - prone_z_min) + prone_z_min
-    z_sit   = torch.rand(num, device=env.device) * (sitting_z_max - sitting_z_min) + sitting_z_min
+    z_sit = torch.rand(num, device=env.device) * (sitting_z_max - sitting_z_min) + sitting_z_min
     z_stand = torch.rand(num, device=env.device) * (standing_z_max - standing_z_min) + standing_z_min
     new_z = z_prone.clone()
     new_z = torch.where(is_sit, z_sit, new_z)
     new_z = torch.where(is_stand, z_stand, new_z)
 
-    env.sim.data.qpos[env_ids, 2]   = new_z + _env_origin_z(env, env_ids)
+    env.sim.data.qpos[env_ids, 2] = new_z + _env_origin_z(env, env_ids)
     env.sim.data.qpos[env_ids, 3:7] = new_quat
-    env.sim.data.qvel[env_ids, :6]  = 0.0
+    env.sim.data.qvel[env_ids, :6] = 0.0
 
     # Sitting-bucket joint overrides (e.g. knee/ankle bent to keyframe).
     # Override keys are SERVO indices (14-joint layout); translate to entity
@@ -384,14 +386,16 @@ def set_random_crouch_state(
 
     # Base orientation: forward pitch scaled with depth (the stuck basin is a
     # forward crouch from both fall directions), random yaw, small roll noise.
-    pitch = lam * math.radians(pitch_max_deg) \
-        + (torch.rand(num, device=env.device) * 2 - 1) * math.radians(10.0)
+    pitch = lam * math.radians(pitch_max_deg) + (torch.rand(num, device=env.device) * 2 - 1) * math.radians(10.0)
     pitch = torch.clamp(pitch, min=math.radians(5.0))
     roll = (torch.rand(num, device=env.device) * 2 - 1) * math.radians(8.0)
     yaw = torch.rand(num, device=env.device) * 2 * np.pi - np.pi
-    cy = torch.cos(yaw * 0.5); sy = torch.sin(yaw * 0.5)
-    cp = torch.cos(pitch * 0.5); sp = torch.sin(pitch * 0.5)
-    cr = torch.cos(roll * 0.5); sr = torch.sin(roll * 0.5)
+    cy = torch.cos(yaw * 0.5)
+    sy = torch.sin(yaw * 0.5)
+    cp = torch.cos(pitch * 0.5)
+    sp = torch.sin(pitch * 0.5)
+    cr = torch.cos(roll * 0.5)
+    sr = torch.sin(roll * 0.5)
     # ZYX intrinsic Euler → quaternion (yaw * pitch * roll), as in
     # set_random_ground_state's sitting branch.
     qw = cr * cp * cy + sr * sp * sy
@@ -401,8 +405,7 @@ def set_random_crouch_state(
     quat = torch.stack([qw, qx, qy, qz], dim=1)
 
     # Trunk height scaled with depth, small upward margin to settle cleanly.
-    z = z_stand + lam * (z_deep - z_stand) \
-        + torch.rand(num, device=env.device) * 0.01
+    z = z_stand + lam * (z_deep - z_stand) + torch.rand(num, device=env.device) * 0.01
 
     env.sim.data.qpos[env_ids, 2] = z + _env_origin_z(env, env_ids)
     env.sim.data.qpos[env_ids, 3:7] = quat
@@ -535,7 +538,11 @@ def maybe_set_random_prone_orientation(
         env_ids = torch.arange(env.num_envs, device=env.device)
     if len(env_ids) == 0:
         return
-    env_ids_t = env_ids.to(env.device, dtype=torch.long) if isinstance(env_ids, torch.Tensor) else torch.tensor(env_ids, device=env.device, dtype=torch.long)
+    env_ids_t = (
+        env_ids.to(env.device, dtype=torch.long)
+        if isinstance(env_ids, torch.Tensor)
+        else torch.tensor(env_ids, device=env.device, dtype=torch.long)
+    )
     # One draw partitions envs into exclusive prone / crouch / untouched slices.
     u = torch.rand(len(env_ids_t), device=env.device)
     selected = env_ids_t[u < prone_prob]
@@ -549,7 +556,11 @@ def maybe_set_random_prone_orientation(
         z = torch.rand(len(selected), device=env.device) * (prone_z_max - prone_z_min) + prone_z_min
         env.sim.data.qpos[selected, 2] = z + _env_origin_z(env, selected)
         # so3_prob == 0 draws nothing, so the RNG stream matches the pre-so3 code (v7 recipe)
-        so3 = (torch.rand(len(selected), device=env.device) < so3_prob) if so3_prob > 0.0 else torch.zeros(len(selected), dtype=torch.bool, device=env.device)
+        so3 = (
+            (torch.rand(len(selected), device=env.device) < so3_prob)
+            if so3_prob > 0.0
+            else torch.zeros(len(selected), dtype=torch.bool, device=env.device)
+        )
         if so3.any():
             ids = selected[so3]
             env.sim.data.qpos[ids, 3:7] = _uniform_random_quat(len(ids), env.device)
@@ -563,15 +574,26 @@ def maybe_set_random_prone_orientation(
         set_random_crouch_state(env, crouch_selected, asset_cfg=asset_cfg)
     if len(sit_selected) > 0:
         set_random_ground_state(
-            env, sit_selected, asset_cfg=asset_cfg,
-            face_down_prob=0.0, face_up_prob=0.0, sitting_prob=1.0, standing_prob=0.0, **(sit_params or {}),
+            env,
+            sit_selected,
+            asset_cfg=asset_cfg,
+            face_down_prob=0.0,
+            face_up_prob=0.0,
+            sitting_prob=1.0,
+            standing_prob=0.0,
+            **(sit_params or {}),
         )
 
 
 def _uniform_random_quat(n: int, device) -> torch.Tensor:
     """Uniform random unit quaternions (w, x, y, z) — Shoemake's method."""
     a, b, c = torch.rand(n, 3, device=device).unbind(1)
-    return torch.stack([
-        torch.sqrt(1 - a) * torch.sin(2 * math.pi * b), torch.sqrt(1 - a) * torch.cos(2 * math.pi * b),
-        torch.sqrt(a) * torch.sin(2 * math.pi * c), torch.sqrt(a) * torch.cos(2 * math.pi * c),
-    ], dim=1)
+    return torch.stack(
+        [
+            torch.sqrt(1 - a) * torch.sin(2 * math.pi * b),
+            torch.sqrt(1 - a) * torch.cos(2 * math.pi * b),
+            torch.sqrt(a) * torch.sin(2 * math.pi * c),
+            torch.sqrt(a) * torch.cos(2 * math.pi * c),
+        ],
+        dim=1,
+    )

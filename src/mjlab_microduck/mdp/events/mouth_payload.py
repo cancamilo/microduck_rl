@@ -27,9 +27,7 @@ def sample_mouth_payload(
 
 def apply_mouth_payload_force(
     env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg(
-        "robot", body_names=["bottom_head_shell"], site_names=["mouth_tip"]
-    ),
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", body_names=["bottom_head_shell"], site_names=["mouth_tip"]),
     command_name: str = "twist",
     hold_end: float = 0.35,
     ramp: float = 0.05,
@@ -49,16 +47,18 @@ def apply_mouth_payload_force(
         return torch.zeros(env.num_envs, device=env.device)
     phase = _gp_phase(env, command_name)
     gate = ((phase - hold_end) / ramp).clamp(0.0, 1.0)  # 0 avant grab -> 1 après
-    fz = -(gate * payload) * gravity                     # (N,) force verticale (bas)
+    fz = -(gate * payload) * gravity  # (N,) force verticale (bas)
 
     bid = int(asset_cfg.body_ids[0])
     sid = int(asset_cfg.site_ids[0])
-    p_mouth = asset.data.site_pos_w[:, sid, :]           # (N,3)
-    p_com = asset.data.body_com_pos_w[:, bid, :]         # (N,3)
+    p_mouth = asset.data.site_pos_w[:, sid, :]  # (N,3)
+    p_com = asset.data.body_com_pos_w[:, bid, :]  # (N,3)
     F = torch.zeros((env.num_envs, 3), device=env.device, dtype=p_mouth.dtype)
     F[:, 2] = fz
-    tau = torch.cross(p_mouth - p_com, F, dim=-1)        # applique F au mouth_tip
+    tau = torch.cross(p_mouth - p_com, F, dim=-1)  # applique F au mouth_tip
     asset.write_external_wrench_to_sim(
-        forces=F.unsqueeze(1), torques=tau.unsqueeze(1), body_ids=[bid],
+        forces=F.unsqueeze(1),
+        torques=tau.unsqueeze(1),
+        body_ids=[bid],
     )
     return torch.zeros(env.num_envs, device=env.device)
