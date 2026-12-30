@@ -3,6 +3,7 @@
 
     uv run scripts/refactor_check.py save     # take the "before" photos
     uv run scripts/refactor_check.py check    # compare the current code to them
+    uv run scripts/refactor_check.py check --only BallKick   # simulate only these tasks
 
 Two photos of every MicroDuck task, written to .refactor_baseline/:
 
@@ -167,12 +168,13 @@ def behaviour_photo(task_id: str) -> str:
     return "".join(f"{name} = {_hash(chunks)}\n" for name, chunks in records.items())
 
 
-def take_photos() -> dict[str, str]:
+def take_photos(only: str = "") -> dict[str, str]:
+    """All config photos; behaviour photos only for task ids containing `only`."""
     ids = task_ids()
     photos = {"tasks.txt": "\n".join(ids) + "\n", "patches.txt": patches_photo()}
     for task_id in ids:
         photos[f"config/{task_id}.txt"] = config_photo(task_id)
-    for task_id in ids:
+    for task_id in [t for t in ids if only in t]:
         try:
             photos[f"behaviour/{task_id}.txt"] = behaviour_photo(task_id)
         except Exception as exc:
@@ -183,9 +185,13 @@ def take_photos() -> dict[str, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("save", "check"))
-    command = parser.parse_args().command
+    parser.add_argument("--only", default="", help="check: simulate only task ids containing this text")
+    args = parser.parse_args()
+    command = args.command
+    if args.only and command == "save":
+        parser.error("--only is for check; a baseline needs every task")
 
-    photos = take_photos()
+    photos = take_photos(args.only)
     if command == "save":
         for name, text in photos.items():
             (BASELINE / name).parent.mkdir(parents=True, exist_ok=True)
@@ -198,6 +204,11 @@ def main() -> int:
     if not saved:
         print("No baseline. Run `save` on the pre-change code first.")
         return 2
+    if args.only:
+        saved = {n: p for n, p in saved.items() if not n.startswith("behaviour/") or args.only in n}
+        if not any(n.startswith("behaviour/") for n in photos):
+            print(f"No task id contains {args.only!r}.")
+            return 2
     changed = sorted(
         name
         for name in saved.keys() | photos.keys()
