@@ -163,8 +163,8 @@ BODY_CMD_MAX_Z = 0.03              # ±30 mm
 BODY_CMD_MAX_XY = 0.02             # ±20 mm
 BODY_CMD_MAX_ANGLE = math.radians(30)  # ±30°
 
-# Ball placement for kick behaviors (must match microduck_ball_kick_env_cfg's
-# reset_ball_in_front_of_foot params: ball center in the robot's yaw frame).
+# Ball placement for kick behaviors (must match BallKickSettings in
+# tasks/ball_kick/settings.py: ball center in the robot's yaw frame).
 BALL_OFFSET_X = 0.09
 BALL_OFFSET_ABS_Y = 0.042
 BALL_RADIUS = 0.035

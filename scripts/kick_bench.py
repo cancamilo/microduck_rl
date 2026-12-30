@@ -39,11 +39,11 @@ import mjlab_microduck.tasks  # noqa: F401,E402  (registers tasks)
 from mjlab.envs import ManagerBasedRlEnv  # noqa: E402
 from mjlab_microduck import layout  # noqa: E402
 from mjlab_microduck.tasks import mdp as m  # noqa: E402
-from mjlab_microduck.tasks.microduck_ball_kick_env_cfg import make_microduck_ball_kick_env_cfg  # noqa: E402
+from mjlab_microduck.tasks.ball_kick.task import BallKickTask  # noqa: E402
 
 
 def build_env(foot, num_envs, device, seed, render_mode=None, viewer=None):
-    cfg = make_microduck_ball_kick_env_cfg(play=False, kick_foot=foot)
+    cfg = BallKickTask(kick_foot=foot).build()
     cfg.scene.num_envs = num_envs
     cfg.seed = seed
     cfg.episode_length_s = 1e5

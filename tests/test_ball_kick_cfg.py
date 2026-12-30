@@ -5,7 +5,9 @@ import pytest
 import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 from mjlab_microduck.tasks import mdp as m
-from mjlab_microduck.tasks import microduck_ball_kick_env_cfg as k
+from mjlab_microduck.tasks.ball_kick.settings import BallKickSettings
+
+SETTINGS = BallKickSettings()
 
 
 @pytest.mark.parametrize("task,foot", [("Mjlab-BallKick-Flat-MicroDuck", "right"),
@@ -21,8 +23,8 @@ def test_both_feet_are_registered(task, foot):
 def test_kick_target_and_overshoot_ratio():
     r = load_env_cfg("Mjlab-BallKick-Flat-MicroDuck").rewards
     kick, over = r["ball_forward_velocity"], r["ball_speed_overshoot"]
-    assert kick.params["max_speed"] == over.params["target_speed"] == k.BALL_TARGET_SPEED
-    assert kick.weight * k.BALL_TARGET_SPEED == pytest.approx(12.0)   # at-target payoff kept
+    assert kick.params["max_speed"] == over.params["target_speed"] == SETTINGS.ball_target_speed
+    assert kick.weight * SETTINGS.ball_target_speed == pytest.approx(12.0)   # at-target payoff kept
     # time above / below target at the optimum = kick_w / |overshoot_w| — keep it ≤ 0.5
     assert over.weight < 0 and kick.weight / -over.weight <= 0.5
 
@@ -33,7 +35,7 @@ def test_smoothness_penalties_have_the_cost_sign():
     for name in ("leg_joint_vel_l2", "neck_joint_vel_l2", "body_ang_vel", "action_rate_l2"):
         assert r[name].weight < 0, name
     stages = load_env_cfg("Mjlab-BallKick-Flat-MicroDuck").curriculum["action_rate_weight"].params["weight_stages"]
-    assert stages[-1]["weight"] == k.ACTION_RATE_FINAL < -1.0
+    assert stages[-1]["weight"] == SETTINGS.action_rate_final < -1.0
 
 
 def test_head_start_event_runs_after_the_joint_reset():

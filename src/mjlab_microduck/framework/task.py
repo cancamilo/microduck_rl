@@ -23,6 +23,8 @@ class MicroduckTask(ABC):
 
     Each `add_*` step edits `cfg` in place. The steps run in a fixed order because
     the order of events and rewards changes random numbers and float rounding.
+    Rewards come before observations so that the mouth feature, which a task adds
+    with its observations, puts its reward after the task's own.
     """
 
     task_id: str  # mjlab registry id, e.g. "Mjlab-Dance-Flat-MicroDuck"
@@ -35,8 +37,8 @@ class MicroduckTask(ABC):
         cfg = self.base_cfg(play)
         self.add_scene(cfg)
         self.add_commands(cfg)
-        self.add_observations(cfg)
         self.add_rewards(cfg)
+        self.add_observations(cfg)
         self.add_events(cfg)
         self.add_terminations(cfg)
         self.add_curriculum(cfg)

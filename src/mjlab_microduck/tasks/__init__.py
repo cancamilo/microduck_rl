@@ -30,11 +30,6 @@ from .microduck_ground_pick_env_cfg import (
     make_microduck_ground_pick_env_cfg,
     MicroduckGroundPickRlCfg,
 )
-from .microduck_ball_kick_env_cfg import (
-    make_microduck_ball_kick_env_cfg,
-    MicroduckBallKickRlCfg,
-    MicroduckBallKickLeftRlCfg,
-)
 from .microduck_sitstand_env_cfg import (
     make_microduck_sitstand_env_cfg,
     MicroduckSitStandRlCfg,
@@ -68,6 +63,7 @@ from .microduck_roulade_env_cfg import (
     MicroduckRouladeRlCfg,
 )
 from .backlash import make_backlash_variant
+from .ball_kick.task import BallKickTask
 from .dance.task import DanceTask
 from .registry import register
 
@@ -148,25 +144,11 @@ register_mjlab_task(
     runner_cls=MicroduckOnPolicyRunner,
 )
 
-# BallKick task — kick a 70mm/15g ball forward hard with the right foot from a
-# standing start (flat terrain only — a ball on rough terrain is another task).
-register_mjlab_task(
-    task_id="Mjlab-BallKick-Flat-MicroDuck",
-    env_cfg=make_microduck_ball_kick_env_cfg(),
-    play_env_cfg=make_microduck_ball_kick_env_cfg(play=True),
-    rl_cfg=MicroduckBallKickRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Same with the LEFT foot (separate run / experiment ball_kick_left). The right task
-# follows the module-level KICK_FOOT flag (default "right").
-register_mjlab_task(
-    task_id="Mjlab-BallKickLeft-Flat-MicroDuck",
-    env_cfg=make_microduck_ball_kick_env_cfg(kick_foot="left"),
-    play_env_cfg=make_microduck_ball_kick_env_cfg(play=True, kick_foot="left"),
-    rl_cfg=MicroduckBallKickLeftRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
+# BallKick — kick a 70mm/15g ball forward from a standing start, one task per
+# foot (separate runs / experiments ball_kick_right and ball_kick_left).
+_ball_kick = BallKickTask()
+register(_ball_kick)
+register(BallKickTask(kick_foot="left"))
 
 register_mjlab_task(
     task_id="Mjlab-GroundPick-Rough-MicroDuck",
@@ -271,7 +253,7 @@ _BACKLASH_TASKS = (
     ("Mjlab-SitStand-Rough-Backlash-MicroDuck", make_microduck_sitstand_env_cfg, {"rough": True}, MicroduckSitStandRlCfg, _BL_GROUNDCONTACT),
     ("Mjlab-GroundPick-Flat-Backlash-MicroDuck", make_microduck_ground_pick_env_cfg, {}, MicroduckGroundPickRlCfg, _BL_GROUNDCONTACT),
     ("Mjlab-GroundPick-Rough-Backlash-MicroDuck", make_microduck_ground_pick_env_cfg, {"rough": True}, MicroduckGroundPickRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-BallKick-Flat-Backlash-MicroDuck", make_microduck_ball_kick_env_cfg, {}, MicroduckBallKickRlCfg, _BL_GROUNDCONTACT),
+    ("Mjlab-BallKick-Flat-Backlash-MicroDuck", _ball_kick.build, {}, _ball_kick.rl_cfg(), _BL_GROUNDCONTACT),
     ("Mjlab-Velocity-Flat-Backlash-MicroDuck-Rollers", make_microduck_velocity_rollers_env_cfg, {}, MicroduckRollersRlCfg, _BL_ROLLERS),
     ("Mjlab-Velocity-Swizzle-Backlash-MicroDuck", make_microduck_velocity_swizzle_env_cfg, {}, MicroduckSwizzleRlCfg, _BL_ROLLERS),
     ("Mjlab-RollerCrouch-Flat-Backlash-MicroDuck", make_microduck_roller_crouch_env_cfg, {}, MicroduckRollerCrouchRlCfg, _BL_ROLLERS),

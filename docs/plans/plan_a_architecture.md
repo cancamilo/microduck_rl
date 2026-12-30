@@ -1,8 +1,7 @@
 # Plan A: clean architecture
 
-Status: **steps 0a–4 done on branch `architectural-refactoring`; waiting for the design review of
-the Dance pilot (step 4) before step 5.** Not done yet from 0a: the fork (nothing is pushed).
-The `pre-refactor` tag is local.
+Status: **steps 0a–5 done on branch `architectural-refactoring`** (the Dance design was approved
+after step 4). Next: step 6.
 
 ## Goal
 
@@ -65,8 +64,8 @@ class MicroduckTask(ABC):
         cfg = self.base_cfg()
         self.add_scene(cfg)         # robot, objects, sensors
         self.add_commands(cfg)
+        self.add_rewards(cfg)       # before observations: see below
         self.add_observations(cfg)
-        self.add_rewards(cfg)
         self.add_events(cfg)        # includes domain randomization
         self.add_terminations(cfg)
         self.add_curriculum(cfg)
@@ -74,6 +73,9 @@ class MicroduckTask(ABC):
             self.make_play(cfg)
         return cfg
 ```
+
+Rewards run before observations because the mouth feature adds both an observation and a reward,
+and every task puts that reward after its own.
 
 **Use classes where they help:**
 
