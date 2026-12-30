@@ -38,7 +38,7 @@ Both feet stay on the floor. The tempo is **90 BPM** and one loop is two beats (
 | Head tilt | left on one beat, right on the next | head_roll ±0.3 rad |
 
 The right leg uses opposite signs because its joint axes are mirrored. The numbers live in
-[`dance.py`](../../src/mjlab_microduck/dance.py), which the preview, the training reward and the
+[`choreography.py`](../../src/mjlab_microduck/core/choreography.py), which the preview, the training reward and the
 playback all use. If you change them, train again.
 
 ## Step 1: Choreograph

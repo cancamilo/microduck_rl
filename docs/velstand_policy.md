@@ -3,10 +3,10 @@
 One policy that walks, stands still at zero command, falls protectively and gets back up, with
 the head steerable, (from v7) the body steerable while standing, and (from v8) a smooth, reliable
 get-up and yaw commands that are actually tracked. Task
-`Mjlab-VelStand-Rough-Backlash-MicroDuck`, cfg
-`src/mjlab_microduck/tasks/microduck_velstand_env_cfg.py` (its module docstring and the comments
-on each `ENABLE_*` toggle hold the design and lesson arc), BC machinery in
-`src/mjlab_microduck/tasks/distill.py`.
+`Mjlab-VelStand-Rough-Backlash-MicroDuck`, code in
+`src/mjlab_microduck/tasks/velstand/` (the docstring of `task.py` and the comments
+in `settings.py` hold the design and lesson arc), BC machinery in
+`src/mjlab_microduck/tasks/velstand/distill.py`.
 
 **Current policy: wandb `pollen-robotics/mjlab_microduck/j4i6yoq2` @ `model_1250.pt`** —
 `velstand.onnx` in Hub `pollen-robotics/microduck-policies`, tag **v9** (2026-11), which is

@@ -39,24 +39,31 @@ Never launch a long run without one.
 
 ## Repo map
 
-- `src/mjlab_microduck/mdp/` — reusable MDP building blocks (observations, rewards, events,
-  commands, curriculums, terminations), grouped by subject. A function used by one task lives
-  in that task's folder; used by two or more, here. `mdp/api.py` re-exports every public term
-  (`from mjlab_microduck import mdp`); `tasks/mdp.py` is the temporary old import path.
-- `src/mjlab_microduck/framework/` — the shared skeleton: `task.py` (`MicroduckTask`),
-  `features/` (sensors, sensor realism, domain randomization, NaN guard, mouth),
-  `training.py` (runner + PPO config builder), `patches.py` (every mjlab / rsl_rl patch).
-- `src/mjlab_microduck/tasks/<skill>/` — one folder per task class (`task.py`, `settings.py`,
-  `rewards.py`). So far only `dance/`; a refactor in progress (docs/plans/plan_a_architecture.md)
-  is converting the others.
-- `src/mjlab_microduck/tasks/microduck_*_env_cfg.py` — the tasks not yet converted.
-  `microduck_velocity_env_cfg.py` is the main walking recipe AND the shared base (robot, DR,
-  obs, commands) other envs build on or mirror.
-- `src/mjlab_microduck/tasks/__init__.py` — task registration (base + `-Backlash-` variants);
-  `tasks/registry.py` registers task classes.
-- `src/mjlab_microduck/tasks/backlash.py` — wraps any env cfg into its backlash twin.
-- `src/mjlab_microduck/robot/microduck_constants.py` — robot cfgs, HOME frame, BAM actuator cfg.
-- `src/mjlab_microduck/robot/microduck/` — MJCF exports from Onshape
+How it fits together: [docs/architecture.md](docs/architecture.md). Paths below are
+under `src/mjlab_microduck/` unless they start with `scripts/` or `tests/`.
+
+- `core/` — facts about the duck, no torch: `layout.py` (joint + obs indices), `bam_servos.py`
+  (per-joint BAM models, metal / plastic gears), `choreography.py` (the dance).
+- `mdp/` — MDP building blocks used by two or more tasks (observations, rewards, events,
+  commands, curriculums, terminations). Import from the module that defines a term.
+- `framework/` — `task.py` (`MicroduckTask`), `features/` (sensors, sensor realism, domain
+  randomization, NaN guard, mouth, terrain), `training.py` (runner + PPO config builder),
+  `patches.py` (every mjlab / rsl_rl patch), `backlash.py` (gear-play twin of a task),
+  `symmetry.py`, `legacy_ckpt.py`.
+- `tasks/<skill>/` — one folder per task: `task.py` (the class), `settings.py` (its numbers),
+  and code only that task uses. `velocity/` is the main walking recipe; `velstand/` and
+  `dance/` build on it, `swizzle/`, `roller_slope/`, `roller_standup/` build on `rollers/`.
+- `tasks/__init__.py` — the list of registered tasks (base + `-Backlash-` variants);
+  `tasks/registry.py` — the two register helpers.
+- `deploy/` — the CPU rehearsal behind `scripts/infer_policy.py` (no torch, no mjlab).
+- `tools/` — `export.py` (ONNX export, normalizer baked in; `scripts/export.py` wraps it),
+  `publish/` (`uv run publish`: schema-2 manifest + ONNX gate + Hub upload; `training.py` =
+  `uv run share-training`), `checkpoints.py` (checkpoint specs, `--init-checkpoint`; contract =
+  `docs/policy-manifest.md` in the `microduck` repo; only constant-command episodic/perpetual
+  policies are publishable), `hf_jobs.py`, `train_cli.py`, `train_hook.py`.
+- `actuator/friction_dr_bam.py` — BAM actuator + friction DR + backlash encoder + per-joint servo models.
+- `robot/microduck_constants.py` — robot cfgs, HOME frame, BAM actuator cfg.
+- `robot/microduck/` — MJCF exports from Onshape
   (onshape-to-robot, one `config_mjcf_*.json` per model) + scenes + `add_backlash.py`.
   **Rebuilt 2026-12 (branch `mjcf-final-export`) from the final production CAD**
   (15 joints incl. `mouth`, see "MJCF export" below). Only TWO models are exported
@@ -73,15 +80,7 @@ Never launch a long run without one.
   every exposed part collides; XL330 housings (meshes `xl330_pg` / `xl330_mg`) are
   named `*_servo_collision` by `name_servo_collision_geoms` → VelStand's
   servo-impact sensor.
-- `src/mjlab_microduck/actuator/friction_dr_bam.py` — BAM actuator + friction DR + backlash encoder + per-joint servo models.
-- `src/mjlab_microduck/bam_servos.py` — per-joint BAM models (metal / plastic gears), torch-free so `infer_policy.py` shares it.
-- `src/mjlab_microduck/export.py` — the ONNX export (normalizer baked in); `scripts/export.py` wraps it.
-- `src/mjlab_microduck/publish/` — `uv run publish`: schema-2 manifest builder + ONNX shape/smoke
-  gate + Hub upload; `training.py` = `uv run share-training` (training bundles).
-- `src/mjlab_microduck/checkpoints.py` — checkpoint specs (`hf://...` bundles or local paths), the
-  `--init-checkpoint` train flag, used by train / export / distillation teachers. Contract = `docs/policy-manifest.md` in the `microduck` repo; only
-  constant-command episodic/perpetual policies are publishable (phase/posture-flag are the set's).
-- `scripts/` — export wrapper, infer, sim2real comparison, wandb helpers.
+- `scripts/` — export wrapper, infer, benches, sim2real comparison, wandb helpers.
 - `tests/` — cfg-invariant and mdp-function regression tests (CPU, no GPU needed).
   `scripts/refactor_check.py save|check` proves a refactor changed no config or behaviour.
 
@@ -141,7 +140,7 @@ previous model before anything else touches them.
   policies are hot-swappable in the runtime: 51 base proprioception (15 joints)
   + 13D command block `[twist(3), head_pose(4), body_pose(6)]` + the mouth
   command (1, LAST), in that order → 15 actions. Every index lives in
-  `src/mjlab_microduck/layout.py`; import it, never write a raw obs/joint index.
+  `core/layout.py`; import it, never write a raw obs/joint index.
   An env that doesn't use a command slot ZERO-PADS it (keep the obs term,
   sample tiny ranges) — never delete a slot. Every env calls
   `add_mouth_command(cfg)` (framework/features/mouth.py) right after its body_command term
@@ -171,13 +170,13 @@ previous model before anything else touches them.
   name here AND in the daemon (`Family::layout`). `publish` manifests declare `model_api` 3 for
   65 → 15 (1 for legacy 61 → 14), so a pre-mouth daemon says "update the daemon first".
 - **Legacy checkpoints load into 65D envs automatically** (framework/patches.py Patch 6,
-  `legacy_ckpt.py`): actor/critic inputs are mapped per obs term, the mouth
+  `framework/legacy_ckpt.py`): actor/critic inputs are mapped per obs term, the mouth
   columns get zero weights + a neutral normalizer, the mouth action a zero
   output row, Adam moments alike — function-preserving, checked numerically on
-  load. Legacy BC teachers (distill.py) are extended the same way and the BC
+  load. Legacy BC teachers (tasks/velstand/distill.py) are extended the same way and the BC
   loss skips the mouth action (`exclude_mouth`). So resumes / warm starts from
   pre-mouth runs keep working unchanged.
-- **Joint layout** (15 servos = actuator order = action order, `layout.py`):
+- **Joint layout** (15 servos = actuator order = action order, `core/layout.py`):
   0–4 left leg (hip_yaw, hip_roll, hip_pitch, knee, ankle), 5–8 neck/head
   (neck_pitch, head_pitch, head_yaw, head_roll), 9 mouth, 10–14 right leg.
   `_servo_joint_ids` refuses a model whose servo joints differ from
@@ -216,7 +215,7 @@ previous model before anything else touches them.
     `METAL_GEAR_PER_JOINT_MOTORS`) and is read ONCE AT IMPORT, so set it in the
     environment of the command — not via a tyro CLI arg, not mid-process. Locked
     by `tests/test_gear_models.py` (subprocess per case for that reason).
-  - `--hf-jobs` forwards it to the job (`hf_jobs.py`, like `MICRODUCK_WARM_START`).
+  - `--hf-jobs` forwards it to the job (`tools/hf_jobs.py`, like `MICRODUCK_WARM_START`).
     Any new launcher (scripts, sweeps) must forward it too, or the remote run
     silently trains metal gears.
   - It is NOT stored in checkpoints. Resuming / warm-starting / `--init-checkpoint`
@@ -225,10 +224,10 @@ previous model before anything else touches them.
     `per_joint_motors` empty = plastic, the regex/`xl330m288t-MG` pair = metal.
   - `play` follows the variable too (sim dynamics only; the ONNX is unaffected).
     `scripts/infer_policy.py` does not read it: pass `--plastic-gears` there.
-    `infer_policy.BAM_PER_JOINT_MOTORS` must equal `METAL_GEAR_PER_JOINT_MOTORS`
+    `deploy.bam_sim.BAM_PER_JOINT_MOTORS` must equal `METAL_GEAR_PER_JOINT_MOTORS`
     (test-locked in `tests/test_infer_policy_bam.py`).
   - If the production servo mix changes, edit `METAL_GEAR_JOINTS_EXPR` AND
-    `BAM_PER_JOINT_MOTORS` in `infer_policy.py`, and update the 5-joint test.
+    `BAM_PER_JOINT_MOTORS` in `deploy/bam_sim.py`, and update the 5-joint test.
 - **Obs normalization is ON** → the normalizer must be baked into the ONNX.
   `scripts/export.py` does this; in-sim play hides the bug (it applies the
   normalizer anyway), so never hand-convert a checkpoint.
@@ -247,14 +246,14 @@ previous model before anything else touches them.
 
 ## Building a new env — the workflow
 
-1. **Pick the closest template** and build on it, don't start from scratch:
-   locomotion → the velocity recipe; episodic trick ending in a pose →
-   standup; commanded two-state → sitstand; dynamic maneuver → roulade
-   (read its cfg docstring — it encodes a 5-run lesson arc). Building on
-   `make_microduck_velocity*_env_cfg` keeps DR / obs / noise / delays in sync
+1. **Pick the closest task** and build on it, don't start from scratch:
+   locomotion → `VelocityTask`; episodic trick ending in a pose →
+   `standup/`; commanded two-state → `sitstand/`; dynamic maneuver → `roulade/`
+   (read its `task.py` docstring — it encodes a 5-run lesson arc). Calling
+   `VelocityTask().build(play)` in `base_cfg` keeps DR / obs / noise / delays in sync
    for free; if you build standalone from mjlab's base template, you must port
-   the whole DR + obs-noise + NaN-guard stack yourself (grep for what velocity
-   wires: `_safe` critic obs terms, `nan_state` termination with sensor_names,
+   the whole DR + obs-noise + NaN-guard stack yourself (see `framework/features/`:
+   `_safe` critic obs terms, `nan_state` termination with sensor_names,
    `expand_bam_friction_fields`, encoder bias, IMU misalignment).
 2. **Verify physics assumptions in sim BEFORE training** — this is the single
    biggest time-saver:
@@ -264,12 +263,12 @@ previous model before anything else touches them.
    - Measure target heights off the actual robot in sim (e.g. trunk z under a
      standing policy), never carry them across model revisions. A 5 mm-wrong
      STAND_Z once turned the goal into an impossible target for days.
-3. **Config conventions**: `ENABLE_*` toggles + tuned constants at the top of
-   the cfg file; factory `make_..._env_cfg(play: bool, rough: bool)`; register
-   in `tasks/__init__.py` (+ the `_BACKLASH_TASKS` table if applicable); own
-   `RslRl...RunnerCfg` with a distinct `experiment_name`. Symmetry mirror-loss
-   is available (61D table in `symmetry.py`) — OFF by default, never for
-   asymmetric tasks.
+3. **Config conventions** (see `docs/architecture.md`): a `tasks/<skill>/` folder with a
+   `MicroduckTask` subclass and a settings dataclass (a randomization range of
+   `None` switches it off); variants such as rough terrain are constructor options;
+   register in `tasks/__init__.py` (+ `register_backlash` if applicable); `rl_cfg`
+   with a distinct `experiment_name`. Symmetry mirror-loss is available (61D table
+   in `framework/symmetry.py`) — OFF by default, never for asymmetric tasks.
 4. **Write cfg tests** (see `tests/test_*_cfg.py`): joint indices resolve on
    the actual model, reward weights have the intended sign, gates open/closed
    where expected. These run on CPU and lock in the invariants.

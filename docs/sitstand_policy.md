@@ -1,8 +1,8 @@
 # Sitstand policy — how the current one was trained
 
 Commanded sit ↔ stand in one policy (posture flag in the twist vx slot: 0 = stand, 1 = sit),
-head commandable in both postures. Task `Mjlab-SitStand-Flat-MicroDuck`, cfg
-`src/mjlab_microduck/tasks/microduck_sitstand_env_cfg.py` (the module docstring holds the
+head commandable in both postures. Task `Mjlab-SitStand-Flat-MicroDuck`, code in
+`src/mjlab_microduck/tasks/sitstand/` (the `task.py` docstring holds the
 reward design and its lesson arc).
 
 **Current policy: wandb `pollen-robotics/mjlab_microduck/vfhxgrum` @ `model_2250.pt`**

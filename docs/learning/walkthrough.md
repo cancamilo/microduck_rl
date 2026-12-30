@@ -170,9 +170,10 @@ joint existed). This repo now trains 65 inputs and 15 outputs. `infer_policy.py`
 
 This is the core of the project. Read these files alongside the tables:
 
-- [`layout.py`](../../src/mjlab_microduck/layout.py): the exact order of every input and output
-- [`microduck_velocity_env_cfg.py`](../../src/mjlab_microduck/tasks/microduck_velocity_env_cfg.py): the walking task
+- [`layout.py`](../../src/mjlab_microduck/core/layout.py): the exact order of every input and output
+- [`tasks/velocity/`](../../src/mjlab_microduck/tasks/velocity): the walking task (`task.py`) and its numbers (`settings.py`)
 - [`mdp/`](../../src/mjlab_microduck/mdp): custom reward and observation functions (standard ones, such as `air_time`, come from mjlab)
+- [`architecture.md`](../architecture.md): how the code is organised
 - [`AGENTS.md`](../../AGENTS.md): lessons learned the hard way (read "Reward design")
 
 **Timing:** physics runs every 5 ms, and the policy acts every 4 physics steps (50 Hz). A training

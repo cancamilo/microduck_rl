@@ -1,7 +1,13 @@
 # Plan A: clean architecture
 
-Status: **steps 0a–5 done on branch `architectural-refactoring`** (the Dance design was approved
-after step 4). Next: step 6.
+Status: **all steps done on branch `architectural-refactoring`.** How the result is organised:
+[architecture.md](../architecture.md).
+
+Differences from the text below:
+
+- The choreography is in `core/choreography.py`, not in `tasks/dance/`: `deploy/` needs it and
+  must not load the training stack.
+- The final check exported and played back an existing Dance checkpoint. No new training run.
 
 ## Goal
 

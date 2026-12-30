@@ -113,7 +113,7 @@ output side of the play, both the firmware PD emulation
 (`BacklashEncoderBamActuator`) and the `joint_pos`/`joint_vel` observations
 read *through* the backlash (`qpos[servo] + qpos[backlash]`). Observation and
 action dims are unchanged, so ONNX export and the runtime need no changes.
-See `src/mjlab_microduck/tasks/backlash.py`.
+See `src/mjlab_microduck/framework/backlash.py`.
 
 ## Actuator model
 
@@ -132,7 +132,7 @@ The robot mixes two servo variants, each with its own BAM model:
 
 The split is `METAL_GEAR_JOINTS_EXPR` / `per_joint_motors` in
 `robot/microduck_constants.py`. Both variants stay **one** BAM actuator group with
-per-joint parameters (`src/mjlab_microduck/bam_servos.py`): a BAM actuator owns the
+per-joint parameters (`src/mjlab_microduck/core/bam_servos.py`): a BAM actuator owns the
 battery (per-env voltage, sag from the sum of its joints' torques), so two groups
 would give the joints two uncorrelated batteries each seeing only part of the load.
 Metal gears are the default: the production robots have them on those 5 joints,
@@ -174,22 +174,22 @@ for quick viewing and for `infer_policy.py`.
 
 ## Project structure
 
+See [docs/architecture.md](docs/architecture.md) for how the pieces fit.
+
 ```
 src/mjlab_microduck/
+├── core/                             # joint layout, servo models, choreography (no torch)
 ├── robot/
 │   ├── microduck/                    # MJCF exports, export configs, scenes, add_backlash.py
 │   └── microduck_constants.py        # robot cfgs, HOME frame, BAM actuator cfg
 ├── actuator/friction_dr_bam.py       # BAM + friction DR + backlash encoder feedback
-├── mdp/                              # reusable rewards, events, observations, commands
+├── mdp/                              # rewards, events, observations, commands shared by tasks
 ├── framework/                        # task base class, shared features, training, patches
 ├── tasks/
 │   ├── __init__.py                   # task registration (base + backlash variants)
-│   ├── dance/                        # one folder per converted task
-│   ├── backlash.py                   # make_backlash_variant() env-cfg wrapper
-│   └── microduck_*_env_cfg.py        # one cfg module per task family
-├── train_cli.py                      # `train` script (identical to mjlab's)
-├── train_hook.py                     # intercepts `train ... --hf-jobs`
-└── hf_jobs.py                        # Hugging Face Jobs submission
+│   └── <task>/                       # task.py, settings.py, code only that task uses
+├── deploy/                           # CPU rehearsal (scripts/infer_policy.py)
+└── tools/                            # export, publish, checkpoints, HF Jobs
 ```
 
 Conventions worth knowing:
@@ -201,8 +201,8 @@ Conventions worth knowing:
 - Unactuated joints are all named `passive_*` (roller wheels, backlash
   hinges); actuators, joint observations and pose rewards select servo joints
   with `^(?!passive_).*`.
-- Domain-randomization toggles are `ENABLE_*` booleans at the top of each
-  env cfg file.
+- A task's numbers, including its domain-randomization ranges, are in its
+  `settings.py`. A range of `None` switches it off.
 - Joint layout (14 servos): 0–4 left leg (hip_yaw, hip_roll, hip_pitch, knee,
   ankle), 5–8 neck/head (neck_pitch, head_pitch, head_yaw, head_roll),
   9–13 right leg.
