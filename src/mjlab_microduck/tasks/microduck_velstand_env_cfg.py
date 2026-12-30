@@ -228,25 +228,19 @@ from mjlab.managers import (
     TerminationTermCfg,
 )
 from mjlab.managers.scene_entity_config import SceneEntityCfg
-from mjlab.rl import (
-    RslRlOnPolicyRunnerCfg,
-    RslRlModelCfg,
-)
 
 from mjlab.envs.mdp import push_by_setting_velocity
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 
+from mjlab_microduck.framework.features.domain_randomization import HEAD_BODY_NAMES
+from mjlab_microduck.framework.training import ppo_runner_cfg
 from mjlab_microduck.robot.microduck_constants import (
     MICRODUCK_ALLCOLLISIONS_ROBOT_CFG,
     SERVO_GEOM_SUFFIX,
 )
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks.microduck_velocity_env_cfg import (
-    HEAD_BODY_NAMES,
-    make_microduck_velocity_env_cfg,
-)
+from mjlab_microduck.tasks.microduck_velocity_env_cfg import make_microduck_velocity_env_cfg
 from mjlab_microduck.tasks.distill import PpoWithExpertBcCfg, default_bc_cfg
-from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg
 
 NUM_STEPS_PER_ENV = 24
 
@@ -993,51 +987,18 @@ def make_microduck_velstand_env_cfg(play: bool = False, rough: bool = False) -> 
     return cfg
 
 
-MicroduckVelStandRlCfg = RslRlOnPolicyRunnerCfg(
-    actor=RslRlModelCfg(
-        hidden_dims=(512, 256, 128),
-        activation="elu",
-        obs_normalization=True,
-        distribution_cfg={
-            "class_name": "GaussianDistribution",
-            "init_std": 1.0,
-            "std_type": "scalar",
-        },
-    ),
-    critic=RslRlModelCfg(
-        hidden_dims=(512, 256, 128),
-        activation="elu",
-        obs_normalization=True,
-    ),
-    algorithm=PpoWithExpertBcCfg(
-        value_loss_coef=1.0,
-        use_clipped_value_loss=True,
-        clip_param=0.2,
-        entropy_coef=0.01,
-        num_learning_epochs=5,
-        num_mini_batches=4,
-        learning_rate=1.0e-3,
-        schedule="adaptive",
-        gamma=0.99,
-        lam=0.95,
-        desired_kl=0.01,
-        max_grad_norm=1.0,
-        symmetry_cfg=None,
-        bc_cfg={
-            **default_bc_cfg(), "coef": EXPERT_BC_COEF, "gate_tilt_deg": EXPERT_BC_GATE_TILT_DEG,
-            **({"body_slice": _layout.OBS["body_pose"]} if ENABLE_BODY_CONTROL else {}),
-            **({"unanchor_turn_in_place": True} if ENABLE_YAW_FIX else {}),
-            **({"anchor_yaw_remap": ANCHOR_YAW_REMAP} if ENABLE_ANCHOR_YAW_REMAP else {}),
-            **({"expert_mask_cols": TEACHER_MASK_COLS, "expert_mask_tilt_deg": TEACHER_MASK_TILT_DEG} if ENABLE_JOINT_MASKED_TEACHER else {}),
-            **({"wandb_run_path": STAND_TEACHER_WANDB, "checkpoint_name": STAND_TEACHER_CHECKPOINT,
-                "hf_checkpoint": None, "checkpoint_path": None} if ENABLE_BASELINE_STAND_TEACHER else {}),
-            "max_teacher_head_yaw": TEACHER_MAX_HEAD_YAW,
-        } if ENABLE_EXPERT_BC else None,
-    ),
-    wandb_project="mjlab_microduck",
-    experiment_name="velstand",
-    run_name="velstand",
-    save_interval=250,
-    num_steps_per_env=24,
+MicroduckVelStandRlCfg = ppo_runner_cfg(
+    "velstand",
     max_iterations=6_000,
+    algorithm_cls=PpoWithExpertBcCfg,
+    bc_cfg={
+        **default_bc_cfg(), "coef": EXPERT_BC_COEF, "gate_tilt_deg": EXPERT_BC_GATE_TILT_DEG,
+        **({"body_slice": _layout.OBS["body_pose"]} if ENABLE_BODY_CONTROL else {}),
+        **({"unanchor_turn_in_place": True} if ENABLE_YAW_FIX else {}),
+        **({"anchor_yaw_remap": ANCHOR_YAW_REMAP} if ENABLE_ANCHOR_YAW_REMAP else {}),
+        **({"expert_mask_cols": TEACHER_MASK_COLS, "expert_mask_tilt_deg": TEACHER_MASK_TILT_DEG} if ENABLE_JOINT_MASKED_TEACHER else {}),
+        **({"wandb_run_path": STAND_TEACHER_WANDB, "checkpoint_name": STAND_TEACHER_CHECKPOINT,
+            "hf_checkpoint": None, "checkpoint_path": None} if ENABLE_BASELINE_STAND_TEACHER else {}),
+        "max_teacher_head_yaw": TEACHER_MAX_HEAD_YAW,
+    } if ENABLE_EXPERT_BC else None,
 )

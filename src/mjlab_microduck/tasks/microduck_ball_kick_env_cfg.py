@@ -32,7 +32,6 @@ at the same relative strength.
 """
 
 import math
-from copy import deepcopy
 
 # ── Kicking foot: "right" or "left" ───────────────────────────────────────────
 # Flips the ball spawn side and the support-foot (anti-hop) sensor. Everything
@@ -130,32 +129,46 @@ _LEG_JOINTS  = list(_layout.LEGS)  # servo view, layout.py
 _NECK_JOINTS = list(_layout.NECK)
 
 from mjlab.envs import ManagerBasedRlEnvCfg
-from mjlab.envs.mdp import dr
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.managers import (
     CurriculumTermCfg,
     EventTermCfg,
     ObservationTermCfg,
     RewardTermCfg,
-    TerminationTermCfg,
 )
 from mjlab.managers.scene_entity_config import SceneEntityCfg
-from mjlab.rl import (
-    RslRlOnPolicyRunnerCfg,
-    RslRlModelCfg,
-)
+from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
-from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
+from mjlab_microduck.framework.features.actuator import add_action_history_reset, add_bam_friction_fields
+from mjlab_microduck.framework.features.domain_randomization import (
+    add_armature_randomization,
+    add_com_randomization,
+    add_com_range_curriculum,
+    add_head_com_range_curriculum,
+    add_head_com_randomization,
+    add_joint_friction_randomization,
+    add_mass_inertia_randomization,
+    add_motor_gain_randomization,
+    add_velocity_pushes,
+)
+from mjlab_microduck.framework.features.mouth import add_mouth_command
+from mjlab_microduck.framework.features.nan_guard import add_nan_termination
+from mjlab_microduck.framework.features.observations import (
+    add_actor_sensor_realism,
+    add_zero_command_slots,
+    use_deployable_observations,
+)
+from mjlab_microduck.framework.features.sensors import FOOT_GEOM_NAMES, feet_ground_sensor, self_collision_sensor
+from mjlab_microduck.framework.training import ppo_runner_cfg
 from mjlab_microduck.robot.microduck_constants import (
     MICRODUCK_BALL_CFG,
     MICRODUCK_STANDUP_ROBOT_CFG,
 )
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks.microduck_velocity_env_cfg import HEAD_BODY_NAMES
-from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg, SYMMETRY_CFG
+from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
 
 
 def make_microduck_ball_kick_env_cfg(
@@ -171,19 +184,7 @@ def make_microduck_ball_kick_env_cfg(
     assert kick_foot in ("right", "left")
     support_foot = "left" if kick_foot == "right" else "right"
 
-    feet_ground_cfg = ContactSensorCfg(
-        name="feet_ground_contact",
-        primary=ContactMatch(
-            mode="geom",
-            pattern=r"^(left_foot_collision|right_foot_collision)$",
-            entity="robot",
-        ),
-        secondary=ContactMatch(mode="body", pattern="terrain"),
-        fields=("found", "force"),
-        reduce="netforce",
-        num_slots=1,
-        track_air_time=True,
-    )
+    feet_ground_cfg = feet_ground_sensor()
 
     # Support-foot sensor: the non-kicking foot must stay planted through the kick.
     support_foot_ground_cfg = ContactSensorCfg(
@@ -199,16 +200,9 @@ def make_microduck_ball_kick_env_cfg(
         num_slots=1,
     )
 
-    self_collision_cfg = ContactSensorCfg(
-        name="self_collision",
-        primary=ContactMatch(mode="subtree", pattern="trunk_base", entity="robot"),
-        secondary=ContactMatch(mode="subtree", pattern="trunk_base", entity="robot"),
-        fields=("found",),
-        reduce="none",
-        num_slots=1,
-    )
+    self_collision_cfg = self_collision_sensor()
 
-    foot_frictions_geom_names = ("left_foot_collision", "right_foot_collision")
+    foot_frictions_geom_names = FOOT_GEOM_NAMES
 
     # ── Base config ───────────────────────────────────────────────────────────
     cfg = make_velocity_env_cfg()
@@ -344,83 +338,20 @@ def make_microduck_ball_kick_env_cfg(
     )
 
     # ── Observations (unified 61D actor layout, ball-blind) ───────────────────
-    del cfg.observations["actor"].terms["base_lin_vel"]
-
-    cfg.observations["critic"].terms["base_lin_vel"] = ObservationTermCfg(
-        func=mdp.base_lin_vel, scale=1.0,
+    # Flat only: no terrain-height sensor, so the sensor-backed terms go.
+    use_deployable_observations(cfg)
+    add_actor_sensor_realism(
+        cfg,
+        imu_misalignment_deg=IMU_ORIENTATION_RANDOMIZATION_ANGLE if ENABLE_IMU_ORIENTATION_RANDOMIZATION else None,
+        encoder_bias_range=ENCODER_BIAS_RANGE if ENABLE_ENCODER_BIAS else None,
     )
-    # No terrain-height sensor in this env (flat only) — drop the base
-    # template's sensor-backed terms, like standup/ground-pick do.
-    del cfg.observations["critic"].terms["foot_height"]
-    del cfg.observations["actor"].terms["height_scan"]
-    del cfg.observations["critic"].terms["height_scan"]
-
-    gravity_term_name = "projected_gravity"
-    cfg.observations["actor"].terms[gravity_term_name] = deepcopy(
-        cfg.observations["actor"].terms[gravity_term_name]
-    )
-    cfg.observations["actor"].terms["base_ang_vel"] = deepcopy(
-        cfg.observations["actor"].terms["base_ang_vel"]
-    )
-
-    # IMU obs delay — match velocity's 2026-07 audit values.
-    cfg.observations["actor"].terms["base_ang_vel"].delay_min_lag = 0
-    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 1
-    cfg.observations["actor"].terms["base_ang_vel"].delay_update_period = 64
-    cfg.observations["actor"].terms[gravity_term_name].delay_min_lag = 0
-    cfg.observations["actor"].terms[gravity_term_name].delay_max_lag = 1
-    cfg.observations["actor"].terms[gravity_term_name].delay_update_period = 64
-
-    # Obs noise — matched to the velocity env.
-    cfg.observations["actor"].terms["base_ang_vel"].noise    = Unoise(n_min=-0.03, n_max=0.03)
-    cfg.observations["actor"].terms[gravity_term_name].noise = Unoise(n_min=-0.01, n_max=0.01)
-    cfg.observations["actor"].terms["joint_pos"].noise       = Unoise(n_min=-0.001, n_max=0.001)
-    cfg.observations["actor"].terms["joint_vel"].noise       = Unoise(n_min=-0.25, n_max=0.25)
-
-    # IMU mounting-misalignment DR (obs-level, actor only).
-    if ENABLE_IMU_ORIENTATION_RANDOMIZATION:
-        av = cfg.observations["actor"].terms["base_ang_vel"]
-        av.func = microduck_mdp.base_ang_vel_imu_misaligned
-        av.params = {"max_angle_deg": IMU_ORIENTATION_RANDOMIZATION_ANGLE}
-        g = cfg.observations["actor"].terms[gravity_term_name]
-        g.func = microduck_mdp.projected_gravity_imu_misaligned
-        g.params = {"max_angle_deg": IMU_ORIENTATION_RANDOMIZATION_ANGLE}
-
-    # 1-ctrl-step lag on joint_vel (Dynamixel moving-average, see velocity env).
-    cfg.observations["actor"].terms["joint_vel"] = deepcopy(
-        cfg.observations["actor"].terms["joint_vel"]
-    )
-    cfg.observations["actor"].terms["joint_vel"].delay_min_lag = 1
-    cfg.observations["actor"].terms["joint_vel"].delay_max_lag = 1
-    cfg.observations["actor"].terms["joint_vel"].delay_update_period = 0
-
-    # Deepcopy joint_pos/joint_vel per group so the encoder-bias `biased` flag
-    # below applies to the actor only.
-    passive_excluded = SceneEntityCfg("robot", joint_names=(r"^(?!passive_).*",))
-    for grp in ("actor", "critic"):
-        for term in ("joint_pos", "joint_vel"):
-            cfg.observations[grp].terms[term] = deepcopy(cfg.observations[grp].terms[term])
-            cfg.observations[grp].terms[term].params["asset_cfg"] = deepcopy(passive_excluded)
-
-    if ENABLE_ENCODER_BIAS:
-        cfg.events["encoder_bias"].params["bias_range"] = ENCODER_BIAS_RANGE
-        cfg.observations["actor"].terms["joint_pos"].params["biased"] = True
-        cfg.observations["critic"].terms["joint_pos"].params["biased"] = False
-    else:
-        cfg.events.pop("encoder_bias", None)
 
     # Command obs slots — unified layout parity: [twist(3), head(4), body(6)],
     # head/body zero-padded (no head/body pose control in this task).
-    for group in ("actor", "critic"):
-        cfg.observations[group].terms["head_command"] = ObservationTermCfg(
-            func=microduck_mdp.zero_command_padding, params={"dim": 4},
-        )
-        cfg.observations[group].terms["body_command"] = ObservationTermCfg(
-            func=microduck_mdp.zero_command_padding, params={"dim": 6},
-        )
+    add_zero_command_slots(cfg)
 
     # Mouth command: obs slot LAST in the command block (65-D layout, layout.py) + tracking reward.
-    microduck_mdp.add_mouth_command(cfg)
+    add_mouth_command(cfg)
 
     # CRITIC-ONLY ball state (asymmetric actor-critic): the actor stays blind
     # to the ball (no ball sensing on the real robot), the critic uses it to
@@ -447,21 +378,11 @@ def make_microduck_ball_kick_env_cfg(
 
     # ── Terminations ──────────────────────────────────────────────────────────
     # fell_over KEPT (robot starts standing and must stay up through the kick).
-    cfg.terminations["nan_state"] = TerminationTermCfg(
-        func=microduck_mdp.robot_state_is_nan,
-        time_out=False,
-    )
+    add_nan_termination(cfg)
 
     # ── Events ────────────────────────────────────────────────────────────────
-    cfg.events["expand_bam_friction_fields"] = EventTermCfg(
-        func=microduck_mdp.expand_bam_friction_fields,
-        mode="startup",
-    )
-
-    cfg.events["reset_action_history"] = EventTermCfg(
-        func=microduck_mdp.reset_action_history,
-        mode="reset",
-    )
+    add_bam_friction_fields(cfg)
+    add_action_history_reset(cfg)
     cfg.events["foot_friction"].params["asset_cfg"].geom_names = foot_frictions_geom_names
     cfg.events["foot_friction"].params["ranges"] = (0.7, 1.3)  # match velocity
 
@@ -510,86 +431,28 @@ def make_microduck_ball_kick_env_cfg(
 
     if ENABLE_VELOCITY_PUSHES:
         interval = (0.5, 1.0) if play else VELOCITY_PUSH_INTERVAL_S
-        cfg.events["push_robot"] = EventTermCfg(
-            func=mdp.push_by_setting_velocity,
-            mode="interval",
-            interval_range_s=interval,
-            params={
-                "velocity_range": {
-                    "x": VELOCITY_PUSH_RANGE,
-                    "y": VELOCITY_PUSH_RANGE,
-                },
-                "asset_cfg": SceneEntityCfg("robot"),
-            },
-        )
+        add_velocity_pushes(cfg, interval, VELOCITY_PUSH_RANGE)
 
     if ENABLE_COM_RANDOMIZATION:
-        cfg.events["randomize_com"] = EventTermCfg(
-            func=dr.body_ipos,
-            mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=("trunk_base",)),
-                "operation": "add",
-                "ranges": (-COM_RANDOMIZATION_RANGE, COM_RANDOMIZATION_RANGE),
-            },
-        )
+        add_com_randomization(cfg, COM_RANDOMIZATION_RANGE)
 
     if ENABLE_HEAD_COM_RANDOMIZATION:
-        cfg.events["randomize_head_com"] = EventTermCfg(
-            func=dr.body_ipos,
-            mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=HEAD_BODY_NAMES),
-                "operation": "add",
-                "ranges": (-HEAD_COM_RANDOMIZATION_RANGE, HEAD_COM_RANDOMIZATION_RANGE),
-            },
-        )
+        add_head_com_randomization(cfg, HEAD_COM_RANDOMIZATION_RANGE)
 
     if ENABLE_ARMATURE_RANDOMIZATION:
-        cfg.events["randomize_armature"] = EventTermCfg(
-            func=dr.joint_armature,
-            mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", joint_names=(r".*",)),
-                "operation": "scale",
-                "ranges": ARMATURE_RANDOMIZATION_RANGE,
-            },
-        )
+        add_armature_randomization(cfg, ARMATURE_RANDOMIZATION_RANGE)
 
-    if ENABLE_KP_RANDOMIZATION or ENABLE_KD_RANDOMIZATION:
-        kp_range = KP_RANDOMIZATION_RANGE if ENABLE_KP_RANDOMIZATION else (1.0, 1.0)
-        kd_range = KD_RANDOMIZATION_RANGE if ENABLE_KD_RANDOMIZATION else (1.0, 1.0)
-        cfg.events["randomize_motor_gains"] = EventTermCfg(
-            func=microduck_mdp.randomize_delayed_actuator_gains,
-            mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "operation": "scale",
-                "kp_range": kp_range,
-                "kd_range": kd_range,
-            },
-        )
+    add_motor_gain_randomization(
+        cfg,
+        kp_range=KP_RANDOMIZATION_RANGE if ENABLE_KP_RANDOMIZATION else None,
+        kd_range=KD_RANDOMIZATION_RANGE if ENABLE_KD_RANDOMIZATION else None,
+    )
 
     if ENABLE_MASS_INERTIA_RANDOMIZATION:
-        _mi_lo, _mi_hi = MASS_INERTIA_RANDOMIZATION_RANGE
-        cfg.events["randomize_mass_inertia"] = EventTermCfg(
-            func=dr.pseudo_inertia,
-            mode="startup",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=("trunk_base",)),
-                "alpha_range": (math.log(_mi_lo) / 2.0, math.log(_mi_hi) / 2.0),
-            },
-        )
+        add_mass_inertia_randomization(cfg, MASS_INERTIA_RANDOMIZATION_RANGE)
 
     if ENABLE_JOINT_FRICTION_RANDOMIZATION:
-        cfg.events["randomize_joint_friction"] = EventTermCfg(
-            func=microduck_mdp.randomize_bam_friction,
-            mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "scale_range": JOINT_FRICTION_RANDOMIZATION_RANGE,
-            },
-        )
+        add_joint_friction_randomization(cfg, JOINT_FRICTION_RANDOMIZATION_RANGE)
 
     # ── Terrain: flat only (a ball on rough terrain is a different task) ──────
     cfg.scene.terrain.terrain_type = "plane"
@@ -620,31 +483,10 @@ def make_microduck_ball_kick_env_cfg(
     )
 
     if ENABLE_COM_RANDOMIZATION:
-        cfg.curriculum["com_range"] = CurriculumTermCfg(
-            func=microduck_mdp.com_range_curriculum,
-            params={
-                "event_name": "randomize_com",
-                "range_stages": [
-                    {"step": 0,         "range": 0.003},
-                    {"step": 500 * 24,  "range": 0.005},
-                    {"step": 1000 * 24, "range": 0.01},
-                    {"step": 1500 * 24, "range": 0.015},
-                ],
-            },
-        )
+        add_com_range_curriculum(cfg, (0.003, 0.005, 0.01, 0.015))
 
     if ENABLE_HEAD_COM_RANDOMIZATION:
-        cfg.curriculum["head_com_range"] = CurriculumTermCfg(
-            func=microduck_mdp.com_range_curriculum,
-            params={
-                "event_name": "randomize_head_com",
-                "range_stages": [
-                    {"step": 0,         "range": 0.003},
-                    {"step": 500 * 24,  "range": 0.005},
-                    {"step": 1000 * 24, "range": 0.01},
-                ],
-            },
-        )
+        add_head_com_range_curriculum(cfg)
 
     if ENABLE_VELOCITY_PUSHES:
         # Ramp pushes in AFTER the kick skill starts forming: a full-strength
@@ -668,43 +510,10 @@ def make_microduck_ball_kick_env_cfg(
 # ── RL runner config ──────────────────────────────────────────────────────────
 
 def _ball_kick_rl_cfg(kick_foot: str) -> RslRlOnPolicyRunnerCfg:
-    return RslRlOnPolicyRunnerCfg(
-        actor=RslRlModelCfg(
-            hidden_dims=(512, 256, 128),
-            activation="elu",
-            obs_normalization=True,  # normalizer MUST be baked into ONNX by export.py
-            distribution_cfg={
-                "class_name": "GaussianDistribution",
-                "init_std": 1.0,
-                "std_type": "scalar",
-            },
-        ),
-        critic=RslRlModelCfg(
-            hidden_dims=(512, 256, 128),
-            activation="elu",
-            obs_normalization=True,
-        ),
-        algorithm=PpoWithSymmetryCfg(
-            value_loss_coef=1.0,
-            use_clipped_value_loss=True,
-            clip_param=0.2,
-            entropy_coef=0.01,
-            num_learning_epochs=5,
-            num_mini_batches=4,
-            learning_rate=1.0e-3,
-            schedule="adaptive",
-            gamma=0.99,
-            lam=0.95,
-            desired_kl=0.01,
-            max_grad_norm=1.0,
-            symmetry_cfg=SYMMETRY_CFG if ENABLE_SYMMETRY else None,
-        ),
-        wandb_project="mjlab_microduck",
-        experiment_name=f"ball_kick_{kick_foot}",
-        run_name=f"ball_kick_{kick_foot}",
-        save_interval=250,
-        num_steps_per_env=24,
+    return ppo_runner_cfg(
+        f"ball_kick_{kick_foot}",
         max_iterations=10_000,
+        symmetry_cfg=SYMMETRY_CFG if ENABLE_SYMMETRY else None,
     )
 
 

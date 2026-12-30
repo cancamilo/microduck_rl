@@ -1,5 +1,6 @@
 """Every MDP term under one name. Importing it also applies the mjlab patches."""
 
+from mjlab_microduck.framework.features.mouth import add_mouth_command
 from mjlab_microduck.framework.patches import (
     WARM_START_ENV,
     _get_base_metadata_no_passive,
@@ -77,7 +78,6 @@ from mjlab_microduck.mdp.mouth import (
     MOUTH_FINE_STD,
     MOUTH_FROZEN_ENV,
     MOUTH_ZERO_PROB,
-    add_mouth_command,
     mouth_tracking,
 )
 from mjlab_microduck.mdp.observations.backlash import (

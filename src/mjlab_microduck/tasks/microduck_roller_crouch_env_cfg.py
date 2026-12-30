@@ -13,8 +13,6 @@ Cible de hauteur « en trapèze » (haut→bas→palier 1 s→haut) via
 crouch_glide_height_by_phase. Obs 61D unifié → interchangeable au runtime.
 """
 
-import math
-from copy import deepcopy
 
 ENABLE_SYMMETRY = False
 
@@ -90,53 +88,48 @@ CROUCH_POSE_STD = 0.4  # tolérance gaussienne par joint (rad)
 CROUCH_LEAN_PITCH = 0.08  # léger penché avant pendant l'accroupi (rad ≈ 4.6°)
 
 from mjlab.envs import ManagerBasedRlEnvCfg
-from mjlab.envs.mdp import dr
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.managers import (
     CurriculumTermCfg,
-    EventTermCfg,
     ObservationTermCfg,
     RewardTermCfg,
-    TerminationTermCfg,
 )
 from mjlab.managers.scene_entity_config import SceneEntityCfg
-from mjlab.rl import RslRlOnPolicyRunnerCfg, RslRlModelCfg
-from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
-from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
+from mjlab_microduck.framework.features.actuator import add_action_history_reset
+from mjlab_microduck.framework.features.domain_randomization import (
+    add_armature_randomization,
+    add_com_randomization,
+    add_com_range_curriculum,
+    add_head_com_range_curriculum,
+    add_head_com_randomization,
+    add_joint_friction_randomization,
+    add_mass_inertia_randomization,
+    add_velocity_pushes,
+    add_wheel_friction_randomization,
+)
+from mjlab_microduck.framework.features.mouth import add_mouth_command
+from mjlab_microduck.framework.features.nan_guard import add_nan_termination
+from mjlab_microduck.framework.features.observations import (
+    add_actor_sensor_realism,
+    add_zero_command_slots,
+    use_deployable_observations,
+)
+from mjlab_microduck.framework.features.sensors import roller_feet_ground_sensor, self_collision_sensor
+from mjlab_microduck.framework.training import ppo_runner_cfg
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_WALK_ROLLERS_ROBOT_CFG
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks.microduck_velocity_env_cfg import HEAD_BODY_NAMES
-from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg, SYMMETRY_CFG
+from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
 
 
 def make_microduck_roller_crouch_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     """Env crouch-glide sur rollers, piloté par la phase du slot ground-pick."""
 
-    feet_ground_cfg = ContactSensorCfg(
-        name="feet_ground_contact",
-        primary=ContactMatch(
-            mode="subtree",
-            pattern=r"^(ankle_left|ankle_right)$",
-            entity="robot",
-        ),
-        secondary=ContactMatch(mode="body", pattern="terrain"),
-        fields=("found", "force"),
-        reduce="netforce",
-        num_slots=1,
-        track_air_time=True,
-    )
-    self_collision_cfg = ContactSensorCfg(
-        name="self_collision",
-        primary=ContactMatch(mode="subtree", pattern="trunk_base", entity="robot"),
-        secondary=ContactMatch(mode="subtree", pattern="trunk_base", entity="robot"),
-        fields=("found",),
-        reduce="none",
-        num_slots=1,
-    )
+    feet_ground_cfg = roller_feet_ground_sensor()
+    self_collision_cfg = self_collision_sensor()
 
     cfg = make_velocity_env_cfg()
     cfg.scene.entities = {"robot": MICRODUCK_WALK_ROLLERS_ROBOT_CFG}
@@ -226,26 +219,14 @@ def make_microduck_roller_crouch_env_cfg(play: bool = False) -> ManagerBasedRlEn
     )
 
     # === TERMINATIONS ===
-    cfg.terminations["nan_state"] = TerminationTermCfg(
-        func=microduck_mdp.robot_state_is_nan, time_out=False,
-    )
+    add_nan_termination(cfg)
 
     # === EVENTS ===
-    cfg.events["reset_action_history"] = EventTermCfg(
-        func=microduck_mdp.reset_action_history, mode="reset",
-    )
+    add_action_history_reset(cfg)
     del cfg.events["foot_friction"]
 
     if ENABLE_VELOCITY_PUSHES:
-        cfg.events["push_robot"] = EventTermCfg(
-            func=mdp.push_by_setting_velocity,
-            mode="interval",
-            interval_range_s=VELOCITY_PUSH_INTERVAL_S,
-            params={
-                "velocity_range": {"x": VELOCITY_PUSH_RANGE, "y": VELOCITY_PUSH_RANGE},
-                "asset_cfg": SceneEntityCfg("robot"),
-            },
-        )
+        add_velocity_pushes(cfg, VELOCITY_PUSH_INTERVAL_S, VELOCITY_PUSH_RANGE)
 
     cfg.events["reset_base"].params["pose_range"]["z"] = (0.1335, 0.1435)
     # Vitesse d'entrée : le robot démarre en roulant vers l'avant (élan à conserver
@@ -256,130 +237,35 @@ def make_microduck_roller_crouch_env_cfg(play: bool = False) -> ManagerBasedRlEn
     cfg.events["reset_base"].params["velocity_range"] = {"x": ENTRY_VELOCITY_X}
 
     if ENABLE_WHEEL_FRICTION_RANDOMIZATION:
-        cfg.events["randomize_wheel_friction"] = EventTermCfg(
-            func=dr.dof_frictionloss,
-            mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", joint_names=(r"^passive_.*wheel",)),
-                "operation": "abs",
-                "ranges": (0.000, 0.000),
-            },
-        )
+        add_wheel_friction_randomization(cfg, r"^passive_.*wheel")
     if ENABLE_COM_RANDOMIZATION:
-        cfg.events["randomize_com"] = EventTermCfg(
-            func=dr.body_ipos, mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=("trunk_base",)),
-                "operation": "add",
-                "ranges": (-COM_RANDOMIZATION_RANGE, COM_RANDOMIZATION_RANGE),
-            },
-        )
+        add_com_randomization(cfg, COM_RANDOMIZATION_RANGE)
     if ENABLE_HEAD_COM_RANDOMIZATION:
-        cfg.events["randomize_head_com"] = EventTermCfg(
-            func=dr.body_ipos, mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=HEAD_BODY_NAMES),
-                "operation": "add",
-                "ranges": (-HEAD_COM_RANDOMIZATION_RANGE, HEAD_COM_RANDOMIZATION_RANGE),
-            },
-        )
+        add_head_com_randomization(cfg, HEAD_COM_RANDOMIZATION_RANGE)
     if ENABLE_MASS_INERTIA_RANDOMIZATION:
-        _mi_lo, _mi_hi = MASS_INERTIA_RANDOMIZATION_RANGE
-        cfg.events["randomize_mass_inertia"] = EventTermCfg(
-            func=dr.pseudo_inertia, mode="startup",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=("trunk_base",)),
-                "alpha_range": (math.log(_mi_lo) / 2.0, math.log(_mi_hi) / 2.0),
-            },
-        )
+        add_mass_inertia_randomization(cfg, MASS_INERTIA_RANDOMIZATION_RANGE)
     if ENABLE_JOINT_FRICTION_RANDOMIZATION:
-        cfg.events["randomize_joint_friction"] = EventTermCfg(
-            func=microduck_mdp.randomize_bam_friction, mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "scale_range": JOINT_FRICTION_RANDOMIZATION_RANGE,
-            },
-        )
+        add_joint_friction_randomization(cfg, JOINT_FRICTION_RANDOMIZATION_RANGE)
     if ENABLE_ARMATURE_RANDOMIZATION:
-        cfg.events["randomize_armature"] = EventTermCfg(
-            func=dr.joint_armature, mode="reset",
-            params={
-                "asset_cfg": SceneEntityCfg("robot", joint_names=(r"^(?!passive_).*",)),
-                "operation": "scale",
-                "ranges": ARMATURE_RANDOMIZATION_RANGE,
-            },
-        )
+        add_armature_randomization(cfg, ARMATURE_RANDOMIZATION_RANGE, joint_names=(r"^(?!passive_).*",))
 
     # === OBSERVATIONS (unified 61D layout) ===
-    del cfg.observations["actor"].terms["base_lin_vel"]
-    del cfg.observations["critic"].terms["foot_height"]
-    del cfg.observations["actor"].terms["height_scan"]
-    del cfg.observations["critic"].terms["height_scan"]
-    cfg.observations["critic"].terms["base_lin_vel"] = ObservationTermCfg(
-        func=mdp.base_lin_vel, scale=1.0,
+    use_deployable_observations(cfg)
+    add_actor_sensor_realism(
+        cfg,
+        imu_misalignment_deg=IMU_ORIENTATION_RANDOMIZATION_ANGLE if ENABLE_IMU_ORIENTATION_RANDOMIZATION else None,
+        encoder_bias_range=ENCODER_BIAS_RANGE if ENABLE_ENCODER_BIAS else None,
     )
-
-    gravity_term_name = "projected_gravity"
-    cfg.observations["actor"].terms[gravity_term_name] = deepcopy(
-        cfg.observations["actor"].terms[gravity_term_name]
-    )
-    cfg.observations["actor"].terms["base_ang_vel"] = deepcopy(
-        cfg.observations["actor"].terms["base_ang_vel"]
-    )
-    cfg.observations["actor"].terms["base_ang_vel"].delay_min_lag = 0
-    cfg.observations["actor"].terms["base_ang_vel"].delay_max_lag = 1
-    cfg.observations["actor"].terms["base_ang_vel"].delay_update_period = 64
-    cfg.observations["actor"].terms[gravity_term_name].delay_min_lag = 0
-    cfg.observations["actor"].terms[gravity_term_name].delay_max_lag = 1
-    cfg.observations["actor"].terms[gravity_term_name].delay_update_period = 64
-    cfg.observations["actor"].terms["base_ang_vel"].noise = Unoise(n_min=-0.03, n_max=0.03)
-    cfg.observations["actor"].terms[gravity_term_name].noise = Unoise(n_min=-0.01, n_max=0.01)
-    cfg.observations["actor"].terms["joint_pos"].noise = Unoise(n_min=-0.001, n_max=0.001)
-    cfg.observations["actor"].terms["joint_vel"].noise = Unoise(n_min=-0.25, n_max=0.25)
-
-    if ENABLE_IMU_ORIENTATION_RANDOMIZATION:
-        av = cfg.observations["actor"].terms["base_ang_vel"]
-        av.func = microduck_mdp.base_ang_vel_imu_misaligned
-        av.params = {"max_angle_deg": IMU_ORIENTATION_RANDOMIZATION_ANGLE}
-        g = cfg.observations["actor"].terms[gravity_term_name]
-        g.func = microduck_mdp.projected_gravity_imu_misaligned
-        g.params = {"max_angle_deg": IMU_ORIENTATION_RANDOMIZATION_ANGLE}
-
-    cfg.observations["actor"].terms["joint_vel"] = deepcopy(
-        cfg.observations["actor"].terms["joint_vel"]
-    )
-    cfg.observations["actor"].terms["joint_vel"].delay_min_lag = 1
-    cfg.observations["actor"].terms["joint_vel"].delay_max_lag = 1
-    cfg.observations["actor"].terms["joint_vel"].delay_update_period = 0
-
-    passive_excluded = SceneEntityCfg("robot", joint_names=(r"^(?!passive_).*",))
-    for grp in ("actor", "critic"):
-        for term in ("joint_pos", "joint_vel"):
-            cfg.observations[grp].terms[term] = deepcopy(cfg.observations[grp].terms[term])
-            cfg.observations[grp].terms[term].params["asset_cfg"] = deepcopy(passive_excluded)
-
-    if ENABLE_ENCODER_BIAS:
-        cfg.events["encoder_bias"].params["bias_range"] = ENCODER_BIAS_RANGE
-        cfg.observations["actor"].terms["joint_pos"].params["biased"] = True
-        cfg.observations["critic"].terms["joint_pos"].params["biased"] = False
-    else:
-        cfg.events.pop("encoder_bias", None)
 
     wheel_cfg = SceneEntityCfg("robot", joint_names=(r"^passive_.*wheel",))
     cfg.observations["critic"].terms["wheel_vel"] = ObservationTermCfg(
         func=mdp.joint_vel_rel, scale=1.0, params={"asset_cfg": wheel_cfg},
     )
 
-    for group in ("actor", "critic"):
-        cfg.observations[group].terms["head_command"] = ObservationTermCfg(
-            func=microduck_mdp.zero_command_padding, params={"dim": 4},
-        )
-        cfg.observations[group].terms["body_command"] = ObservationTermCfg(
-            func=microduck_mdp.zero_command_padding, params={"dim": 6},
-        )
+    add_zero_command_slots(cfg)
 
     # Mouth command: obs slot LAST in the command block (65-D layout, layout.py) + tracking reward.
-    microduck_mdp.add_mouth_command(cfg)
+    add_mouth_command(cfg)
 
     # === COMMAND: phase (comme ground_pick) ===
     command: UniformVelocityCommandCfg = cfg.commands["twist"]
@@ -415,68 +301,15 @@ def make_microduck_roller_crouch_env_cfg(play: bool = False) -> ManagerBasedRlEn
         },
     )
     if ENABLE_COM_RANDOMIZATION:
-        cfg.curriculum["com_range"] = CurriculumTermCfg(
-            func=microduck_mdp.com_range_curriculum,
-            params={
-                "event_name": "randomize_com",
-                "range_stages": [
-                    {"step": 0, "range": 0.003},
-                    {"step": 500 * 24, "range": 0.005},
-                    {"step": 1000 * 24, "range": 0.01},
-                ],
-            },
-        )
+        add_com_range_curriculum(cfg, (0.003, 0.005, 0.01))
     if ENABLE_HEAD_COM_RANDOMIZATION:
-        cfg.curriculum["head_com_range"] = CurriculumTermCfg(
-            func=microduck_mdp.com_range_curriculum,
-            params={
-                "event_name": "randomize_head_com",
-                "range_stages": [
-                    {"step": 0, "range": 0.003},
-                    {"step": 500 * 24, "range": 0.005},
-                    {"step": 1000 * 24, "range": 0.01},
-                ],
-            },
-        )
+        add_head_com_range_curriculum(cfg)
 
     return cfg
 
 
-MicroduckRollerCrouchRlCfg = RslRlOnPolicyRunnerCfg(
-    actor=RslRlModelCfg(
-        hidden_dims=(512, 256, 128),
-        activation="elu",
-        obs_normalization=True,
-        distribution_cfg={
-            "class_name": "GaussianDistribution",
-            "init_std": 1.0,
-            "std_type": "scalar",
-        },
-    ),
-    critic=RslRlModelCfg(
-        hidden_dims=(512, 256, 128),
-        activation="elu",
-        obs_normalization=True,
-    ),
-    algorithm=PpoWithSymmetryCfg(
-        value_loss_coef=1.0,
-        use_clipped_value_loss=True,
-        clip_param=0.2,
-        entropy_coef=0.01,
-        num_learning_epochs=5,
-        num_mini_batches=4,
-        learning_rate=1.0e-3,
-        schedule="adaptive",
-        gamma=0.99,
-        lam=0.95,
-        desired_kl=0.01,
-        max_grad_norm=1.0,
-        symmetry_cfg=SYMMETRY_CFG if ENABLE_SYMMETRY else None,
-    ),
-    wandb_project="mjlab_microduck",
-    experiment_name="roller_crouch",
-    run_name="roller_crouch",
-    save_interval=250,
-    num_steps_per_env=24,
+MicroduckRollerCrouchRlCfg = ppo_runner_cfg(
+    "roller_crouch",
     max_iterations=8_000,
+    symmetry_cfg=SYMMETRY_CFG if ENABLE_SYMMETRY else None,
 )

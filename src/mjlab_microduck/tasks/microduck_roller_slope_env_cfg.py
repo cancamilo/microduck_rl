@@ -15,16 +15,17 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as base_mdp
 from mjlab.managers import CurriculumTermCfg, EventTermCfg, RewardTermCfg, TerminationTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
-from mjlab.rl import RslRlOnPolicyRunnerCfg, RslRlModelCfg
 from mjlab.terrains import TerrainEntityCfg
 from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
 
+from mjlab_microduck.framework.features.actuator import add_action_history_reset
+from mjlab_microduck.framework.features.nan_guard import add_nan_termination
+from mjlab_microduck.framework.training import ppo_runner_cfg
 from mjlab_microduck.tasks import mdp as microduck_mdp
 from mjlab_microduck.tasks.slope_terrain import FlatRampTerrainCfg, RAMP_DEG_MAX
 from mjlab_microduck.tasks.microduck_velocity_rollers_env_cfg import (
     make_microduck_velocity_rollers_env_cfg,
 )
-from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg
 
 # Géométrie du terrain plat+rampe+sortie.
 FLAT_LENGTH        = 2.0
@@ -187,9 +188,7 @@ def make_microduck_roller_slope_env_cfg(play: bool = False) -> ManagerBasedRlEnv
         func=microduck_mdp.root_height_below,
         params={"min_height": VOID_FLOOR, "asset_cfg": SceneEntityCfg("robot", body_names=("trunk_base",))},
     )
-    cfg.terminations["nan_state"] = TerminationTermCfg(
-        func=microduck_mdp.robot_state_is_nan, time_out=False,
-    )
+    add_nan_termination(cfg)
 
     # === OBS : assainir les NaN/Inf (robustesse aux divergences de contact rares) ===
     # Un contact rare (~1/25M pas-env) fait diverger le free-joint en NaN. À cause
@@ -201,9 +200,7 @@ def make_microduck_roller_slope_env_cfg(play: bool = False) -> ManagerBasedRlEnv
         cfg.observations[grp].nan_policy = "sanitize"
 
     # === EVENTS ===
-    cfg.events["reset_action_history"] = EventTermCfg(
-        func=microduck_mdp.reset_action_history, mode="reset",
-    )
+    add_action_history_reset(cfg)
     # Départ en roulement (élan aux roues, sans patinage). APRÈS reset_base.
     cfg.events["reset_rolling_entry"] = EventTermCfg(
         func=microduck_mdp.reset_rolling_entry, mode="reset",
@@ -223,24 +220,4 @@ def make_microduck_roller_slope_env_cfg(play: bool = False) -> ManagerBasedRlEnv
     return cfg
 
 
-MicroduckRollerSlopeRlCfg = RslRlOnPolicyRunnerCfg(
-    actor=RslRlModelCfg(
-        hidden_dims=(512, 256, 128),
-        activation="elu",
-        obs_normalization=True,
-        distribution_cfg={"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar"},
-    ),
-    critic=RslRlModelCfg(hidden_dims=(512, 256, 128), activation="elu", obs_normalization=True),
-    algorithm=PpoWithSymmetryCfg(
-        value_loss_coef=1.0, use_clipped_value_loss=True, clip_param=0.2,
-        entropy_coef=0.01, num_learning_epochs=5, num_mini_batches=4,
-        learning_rate=1.0e-3, schedule="adaptive", gamma=0.99, lam=0.95,
-        desired_kl=0.01, max_grad_norm=1.0, symmetry_cfg=None,
-    ),
-    wandb_project="mjlab_microduck",
-    experiment_name="roller_slope",
-    run_name="roller_slope",
-    save_interval=250,
-    num_steps_per_env=24,
-    max_iterations=8_000,
-)
+MicroduckRollerSlopeRlCfg = ppo_runner_cfg("roller_slope", max_iterations=8_000)

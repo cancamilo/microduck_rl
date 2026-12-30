@@ -81,7 +81,6 @@ select = ["E9", "F"]
 "src/mjlab_microduck/mdp/api.py" = ["F401"]
 "src/mjlab_microduck/mdp/events/*" = ["F841"]
 "src/mjlab_microduck/tasks/microduck_standup_env_cfg.py" = ["F841"]
-"src/mjlab_microduck/tasks/microduck_velstand_env_cfg.py" = ["F401"]
 "src/mjlab_microduck/tasks/testbench_env_cfg.py" = ["F401"]
 
 [tool.uv]
