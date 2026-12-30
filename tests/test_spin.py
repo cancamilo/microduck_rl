@@ -2,7 +2,8 @@ import math
 
 import torch
 
-from mjlab_microduck.tasks import mdp
+from mjlab_microduck.mdp.rewards import regularization
+from mjlab_microduck.tasks.spin import rewards as mdp
 
 # Enveloppe du spec : accel 0.5s / régime 1.6s / freinage 0.5s / repos 1.4s sur 4s.
 _ENV = dict(rate_max=6.0, accel_end=0.125, hold_end=0.525, brake_end=0.650)
@@ -377,11 +378,11 @@ def test_neck_joint_pos_l2_pattern_can_exclude_head_yaw():
 
     # motif par défaut : head_yaw compté -> coût 1.0
     assert torch.allclose(
-        mdp.neck_joint_pos_l2(env), torch.tensor([1.0]), atol=1e-6
+        regularization.neck_joint_pos_l2(env), torch.tensor([1.0]), atol=1e-6
     )
     # motif du spin : head_yaw exclu -> coût 0.0 (tête libre en lacet)
     assert torch.allclose(
-        mdp.neck_joint_pos_l2(env, pattern=r"^(neck_pitch|head_pitch|head_roll)$"),
+        regularization.neck_joint_pos_l2(env, pattern=r"^(neck_pitch|head_pitch|head_roll)$"),
         torch.tensor([0.0]),
         atol=1e-6,
     )

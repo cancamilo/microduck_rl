@@ -19,8 +19,7 @@ from mjlab_microduck.robot.microduck_constants import (
 )
 from mjlab_microduck.framework import patches
 from mjlab_microduck.mdp.events import spawn_states
-from mjlab_microduck.mdp.rewards import recovery
-from mjlab_microduck.tasks import mdp as microduck_mdp
+from mjlab_microduck.mdp.rewards import posture, recovery
 from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV
 from mjlab_microduck.tasks.velocity.task import VelocityTask
 from mjlab_microduck.tasks.velstand.settings import VelStandSettings
@@ -96,12 +95,11 @@ def test_uses_allcollisions_robot_and_servo_sensor():
 
 
 def test_backlash_variant_mirrors_base_model():
-    from mjlab_microduck.tasks import _BACKLASH_TASKS
+    from mjlab.tasks.registry import load_env_cfg
     from mjlab_microduck.robot.microduck_constants import MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
-    rows = [r for r in _BACKLASH_TASKS if r[0].startswith("Mjlab-VelStand-")]
-    assert len(rows) == 2
-    for row in rows:
-        assert row[4] is MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
+    for task_id in ("Mjlab-VelStand-Flat-Backlash-MicroDuck", "Mjlab-VelStand-Rough-Backlash-MicroDuck"):
+        robot = load_env_cfg(task_id).scene.entities["robot"]
+        assert robot.spec_fn is MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG.spec_fn, task_id
 
 
 def test_penalty_weight_signs():
@@ -110,7 +108,7 @@ def test_penalty_weight_signs():
     for name in PROTECTION_COSTS:
         assert cfg.rewards[name].weight < 0, name
     # self-negating microduck penalty → POSITIVE weight
-    assert cfg.rewards["gentle_rise"].func is microduck_mdp.trunk_vertical_accel_penalty
+    assert cfg.rewards["gentle_rise"].func is posture.trunk_vertical_accel_penalty
     assert cfg.rewards["gentle_rise"].weight > 0
     assert cfg.rewards["joint_torque_rate_l2"].weight < 0
     # protection ramp: stage 0 is the reduced weight, final is the full weight, same sign
@@ -209,7 +207,7 @@ def test_servo_stall_penalty_counts_only_pinned_servos():
     torque[0, :3] = 0.9          # env 0: three servos at high torque, not moving → stalled
     torque[1, :3] = 0.9
     vel[1, :3] = 3.0             # env 1: same torque but moving → not stalled
-    out = microduck_mdp.servo_stall_penalty(_Env(torque, vel))
+    out = recovery.servo_stall_penalty(_Env(torque, vel))
     assert out.tolist() == [3.0, 0.0]
     assert (out >= 0).all()
 
@@ -217,13 +215,13 @@ def test_servo_stall_penalty_counts_only_pinned_servos():
 def test_servo_acc_spike_penalty_bills_only_above_threshold_and_not_at_reset():
     vel0 = torch.zeros(2, 15)
     env = _Env(torch.zeros(2, 15), vel0)
-    microduck_mdp.servo_acc_spike_penalty(env, acc_thresh=300.0)  # prime prev
+    recovery.servo_acc_spike_penalty(env, acc_thresh=300.0)  # prime prev
     vel1 = torch.zeros(2, 15)
     vel1[0, 0] = 10.0            # 10 rad/s in 0.02 s → 500 rad/s² → 200 above threshold
     vel1[1, 0] = 10.0
     env.scene["robot"].data.joint_vel = vel1
     env.episode_length_buf[1] = 0  # env 1 just reset → no bill
-    out = microduck_mdp.servo_acc_spike_penalty(env, acc_thresh=300.0)
+    out = recovery.servo_acc_spike_penalty(env, acc_thresh=300.0)
     assert math.isclose(out[0].item(), 200.0, rel_tol=1e-5)
     assert out[1].item() == 0.0
 
@@ -246,13 +244,13 @@ def test_warm_start_patch_resets_counters(monkeypatch):
         current_learning_iteration = 3750
 
     monkeypatch.setattr(patches, "_orig_runner_load", lambda self, path, *a, **k: {"env_state": {"common_step_counter": 90024}})
-    monkeypatch.setenv(microduck_mdp.WARM_START_ENV, "1")
+    monkeypatch.setenv(patches.WARM_START_ENV, "1")
     r = _Runner()
     MjlabOnPolicyRunner.load(r, "model_3750.pt")
     assert r.env.unwrapped.common_step_counter == 0
     assert r.current_learning_iteration == 0
 
-    monkeypatch.delenv(microduck_mdp.WARM_START_ENV)
+    monkeypatch.delenv(patches.WARM_START_ENV)
     r = _Runner(); r.env = _Env(); r.env.unwrapped = _Unwrapped()
     MjlabOnPolicyRunner.load(r, "model_3750.pt")
     assert r.env.unwrapped.common_step_counter == 90024
@@ -311,7 +309,7 @@ def _tilt_and_axes(q):
 def test_side_spawn_quaternions_lie_on_a_side():
     torch.manual_seed(0)
     env = _SpawnEnv(256)
-    microduck_mdp.set_random_prone_orientation(env, torch.arange(256), face_down_prob=0.5, side_prob=1.0)
+    spawn_states.set_random_prone_orientation(env, torch.arange(256), face_down_prob=0.5, side_prob=1.0)
     q = env.sim.data.qpos[:, 3:7]
     assert torch.allclose(q.norm(dim=1), torch.ones(256), atol=1e-5)
     tilt, xz, yz = _tilt_and_axes(q)
@@ -323,7 +321,7 @@ def test_side_spawn_quaternions_lie_on_a_side():
 def test_side_prob_zero_keeps_face_spawns():
     torch.manual_seed(0)
     env = _SpawnEnv(128)
-    microduck_mdp.set_random_prone_orientation(env, torch.arange(128), face_down_prob=1.0, side_prob=0.0)
+    spawn_states.set_random_prone_orientation(env, torch.arange(128), face_down_prob=1.0, side_prob=0.0)
     tilt, xz, yz = _tilt_and_axes(env.sim.data.qpos[:, 3:7])
     assert (tilt > 89).all() and (xz < -0.99).all()   # face-down: nose points down
 
@@ -339,7 +337,7 @@ def test_fallen_scaled_action_rate(monkeypatch):
     def fake_mask(env, asset, z_below, tilt_above):
         calls["tilt"] = tilt_above; return torch.tensor([True, False])
     monkeypatch.setattr(recovery, "_fallen_mask", fake_mask)
-    out = microduck_mdp.action_rate_l2_fallen_scaled(_E(), fallen_scale=0.1, gate_tilt_above_deg=40.0)
+    out = recovery.action_rate_l2_fallen_scaled(_E(), fallen_scale=0.1, gate_tilt_above_deg=40.0)
     assert calls["tilt"] == 40.0
     assert torch.allclose(out, torch.tensor([1.4, 14.0]))
 
@@ -424,7 +422,7 @@ def test_randomize_servo_joints_uniform_respects_limits(monkeypatch):
         device = "cpu"; scene = {"robot": _A()}
 
     torch.manual_seed(0)
-    microduck_mdp.randomize_servo_joints_uniform(_E(), torch.arange(4), range_frac=0.8)
+    spawn_states.randomize_servo_joints_uniform(_E(), torch.arange(4), range_frac=0.8)
     pos = written["pos"]
     assert pos.shape == (4, 15) and (written["vel"] == 0).all()
     assert (pos[:, :7].abs() <= 0.8 + 1e-6).all() and (pos[:, 7].abs() <= 2.4 + 1e-6).all()
@@ -438,7 +436,7 @@ def test_prone_spawn_adds_terrain_origin_z():
     class _Scene(dict):
         env_origins = torch.tensor([[0.0, 0.0, 0.0], [1.0, 0.0, 0.30], [2.0, 0.0, 0.12], [3.0, 0.0, 0.05]])
     env = _SpawnEnv(4); env.scene = _Scene(robot=object())
-    microduck_mdp.maybe_set_random_prone_orientation(env, torch.arange(4), prone_prob=1.0, prone_z_min=0.07, prone_z_max=0.07)
+    spawn_states.maybe_set_random_prone_orientation(env, torch.arange(4), prone_prob=1.0, prone_z_min=0.07, prone_z_max=0.07)
     z = env.sim.data.qpos[:, 2]
     assert torch.allclose(z, torch.tensor([0.07, 0.37, 0.19, 0.12]), atol=1e-6)
     assert (torch.rad2deg(torch.acos((1 - 2 * (env.sim.data.qpos[:, 4] ** 2 + env.sim.data.qpos[:, 5] ** 2)).clamp(-1, 1))) > 89).all()
@@ -527,7 +525,7 @@ def test_so3_spawns_are_random_orientations_with_random_joints(monkeypatch):
     env = _SpawnEnv(n)
     jr_ids = []
     monkeypatch.setattr(spawn_states, "randomize_servo_joints_uniform", lambda e, ids, **k: jr_ids.append(ids.clone()))
-    microduck_mdp.maybe_set_random_prone_orientation(env, torch.arange(n), prone_prob=1.0, prone_z_min=0.07, prone_z_max=0.07,
+    spawn_states.maybe_set_random_prone_orientation(env, torch.arange(n), prone_prob=1.0, prone_z_min=0.07, prone_z_max=0.07,
                                                     so3_prob=1.0, so3_extra_z=0.04, joint_random_extra_z=0.06)
     q = env.sim.data.qpos[:, 3:7]
     assert torch.allclose(q.norm(dim=1), torch.ones(n), atol=1e-5)
@@ -545,7 +543,7 @@ def test_sit_slice_is_exclusive(monkeypatch):
     got = {}
     monkeypatch.setattr(spawn_states, "set_random_ground_state", lambda e, ids, **k: got.update(ids=ids.clone(), k=k))
     monkeypatch.setattr(spawn_states, "set_random_crouch_state", lambda e, ids, **k: got.update(crouch=ids.clone()))
-    microduck_mdp.maybe_set_random_prone_orientation(env, torch.arange(n), prone_prob=0.4, crouch_prob=0.2, sit_prob=0.1,
+    spawn_states.maybe_set_random_prone_orientation(env, torch.arange(n), prone_prob=0.4, crouch_prob=0.2, sit_prob=0.1,
                                                     prone_z_min=0.07, prone_z_max=0.07, sit_params={"sitting_z_min": 0.06})
     assert abs(got["ids"].numel() / n - 0.1) < 0.03 and got["k"]["sitting_prob"] == 1.0 and got["k"]["sitting_z_min"] == 0.06
     assert not set(got["ids"].tolist()) & set(got["crouch"].tolist())

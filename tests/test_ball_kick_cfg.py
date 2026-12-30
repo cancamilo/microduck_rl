@@ -4,7 +4,7 @@ import pytest
 
 import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
-from mjlab_microduck.tasks import mdp as m
+from mjlab_microduck.tasks.ball_kick import events as m
 from mjlab_microduck.tasks.ball_kick.settings import BallKickSettings
 
 SETTINGS = BallKickSettings()

@@ -61,8 +61,8 @@ from mjlab_microduck.framework.task import MicroduckTask
 from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV, ppo_runner_cfg
 from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommand, GroundPickPhaseCommandCfg
 from mjlab_microduck.mdp.curriculums.general import reward_weight
-from mjlab_microduck.mdp.events.mouth_payload import apply_mouth_payload_force, sample_mouth_payload
-from mjlab_microduck.mdp.rewards.ground_pick import (
+from mjlab_microduck.tasks.ground_pick.events import apply_mouth_payload_force, sample_mouth_payload
+from mjlab_microduck.tasks.ground_pick.rewards import (
     ground_pick_return_pose_phased,
     ground_pick_return_upright_phased,
     mouth_ground_proximity_phased,

@@ -11,7 +11,7 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG, _env_origin_z
 from mjlab_microduck.mdp.joints import _servo_joint_ids
-from mjlab_microduck.mdp.rewards.roulade import _ROULADE_FWD_SIGN, _roulade_state
+from mjlab_microduck.tasks.roulade.rewards import _ROULADE_FWD_SIGN, _roulade_state
 
 
 def reset_roulade_state(

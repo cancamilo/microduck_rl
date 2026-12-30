@@ -1,6 +1,6 @@
 import math
 import torch
-from mjlab_microduck.tasks import mdp
+from mjlab_microduck.tasks.roller_crouch import rewards as mdp
 
 
 def test_crouch_height_target_endpoints_are_high():

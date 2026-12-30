@@ -11,7 +11,8 @@ NaN reached the runner.
 
 import torch
 
-from mjlab_microduck.tasks import mdp as microduck_mdp
+from mjlab_microduck.mdp.observations.contact import _finite
+from mjlab_microduck.mdp.terminations.state import robot_state_is_nan
 
 
 class _SensorData:
@@ -67,29 +68,29 @@ def _force(n, bad_env=None, value=float("nan")):
 def test_state_only_check_misses_bad_contact_force():
     # This is the gap that killed the run: robot state is clean, force is not.
     env = _Env(3, _force(3, bad_env=1))
-    assert not microduck_mdp.robot_state_is_nan(env).any()
+    assert not robot_state_is_nan(env).any()
 
 
 def test_termination_catches_nan_contact_force():
     env = _Env(3, _force(3, bad_env=1))
-    out = microduck_mdp.robot_state_is_nan(env, sensor_names=("feet",))
+    out = robot_state_is_nan(env, sensor_names=("feet",))
     assert out.tolist() == [False, True, False]
 
 
 def test_termination_catches_inf_contact_force():
     env = _Env(3, _force(3, bad_env=2, value=float("inf")))
-    out = microduck_mdp.robot_state_is_nan(env, sensor_names=("feet",))
+    out = robot_state_is_nan(env, sensor_names=("feet",))
     assert out.tolist() == [False, False, True]
 
 
 def test_termination_ignores_missing_sensor():
     env = _Env(2, _force(2))
-    assert not microduck_mdp.robot_state_is_nan(env, sensor_names=("nope",)).any()
+    assert not robot_state_is_nan(env, sensor_names=("nope",)).any()
 
 
 def test_finite_helper_sanitizes_nan_and_inf():
     x = torch.tensor([[1.0, float("nan"), float("inf"), float("-inf")]])
-    out = microduck_mdp._finite(x)
+    out = _finite(x)
     assert torch.isfinite(out).all()
     assert out[0, 0] == 1.0
 

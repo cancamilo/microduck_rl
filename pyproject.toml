@@ -77,8 +77,6 @@ select = ["E9", "F"]
 "src/mjlab_microduck/export.py" = ["F401", "F841"]
 "src/mjlab_microduck/legacy_ckpt.py" = ["F841"]
 "src/mjlab_microduck/robot/microduck_constants.py" = ["F401"]
-# The mdp packages re-export everything.
-"src/mjlab_microduck/mdp/api.py" = ["F401"]
 "src/mjlab_microduck/mdp/events/*" = ["F841"]
 "src/mjlab_microduck/tasks/testbench_env_cfg.py" = ["F401"]
 

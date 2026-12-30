@@ -38,7 +38,8 @@ from velstand_bench import OnnxMLP  # noqa: E402  (same exported-graph replica)
 import mjlab_microduck.tasks  # noqa: F401,E402  (registers tasks)
 from mjlab.envs import ManagerBasedRlEnv  # noqa: E402
 from mjlab_microduck import layout  # noqa: E402
-from mjlab_microduck.tasks import mdp as m  # noqa: E402
+from mjlab_microduck.mdp import joints as m  # noqa: E402
+from mjlab_microduck.tasks.ball_kick.rewards import _ball_kick_dir  # noqa: E402
 from mjlab_microduck.tasks.ball_kick.task import BallKickTask  # noqa: E402
 
 
@@ -98,7 +99,7 @@ def run(env, policy, foot, seconds, head="home"):
     kick_leg = torch.as_tensor([servo[i] for i in side], device=dev)
     legs = torch.as_tensor(list(layout.LEGS), device=dev)
     site = robot.find_sites([f"{foot}_foot"])[0][0]
-    kick_dir = m._ball_kick_dir(env).clone()
+    kick_dir = _ball_kick_dir(env).clone()
     ball0 = ball.data.root_link_pos_w[:, :2].clone()
     sensor = env.scene.sensors["support_foot_ground_contact"]
 

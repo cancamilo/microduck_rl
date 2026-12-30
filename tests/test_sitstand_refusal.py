@@ -6,8 +6,8 @@ lock that they no longer do.
 import torch
 
 from mjlab_microduck import layout
-from mjlab_microduck.mdp.rewards import sitstand as sitstand_rewards
-from mjlab_microduck.tasks import mdp as microduck_mdp
+from mjlab_microduck.tasks.sitstand import rewards as sitstand_rewards
+from mjlab_microduck.mdp.rewards import posture
 from mjlab_microduck.tasks.sitstand.settings import SITTING_TARGET_OVERRIDES, SitStandSettings
 from mjlab_microduck.tasks.sitstand.task import SitStandTask
 
@@ -42,11 +42,11 @@ def test_cfg_wires_both_fixes():
 def test_tall_upright_pays_only_while_stand_is_commanded():
     env = _fake([0.0, 0.5, 1.0], z=SitStandSettings.stand_upright_z + 0.01)
     cfg = SitStandTask().build().rewards["upright_while_tall"].params
-    r = microduck_mdp.upright_while_tall(env, cfg["height_low"], cfg["height_high"],
+    r = posture.upright_while_tall(env, cfg["height_low"], cfg["height_high"],
                                          command_name="twist")
     assert torch.allclose(r, torch.tensor([1.0, 0.5, 0.0]))
     # Without a command (legacy call): height-only gating, unchanged.
-    r0 = microduck_mdp.upright_while_tall(env, cfg["height_low"], cfg["height_high"])
+    r0 = posture.upright_while_tall(env, cfg["height_low"], cfg["height_high"])
     assert torch.allclose(r0, torch.ones(3))
 
 
@@ -63,8 +63,8 @@ def test_standing_legs_score_little_against_the_sit_target(monkeypatch):
     monkeypatch.setattr(sitstand_rewards, "_servo_joint_pos", lambda e, a: pos)
     kw = dict(command_name="twist", sit_overrides=SITTING_TARGET_OVERRIDES,
               joint_indices=list(layout.LEGS), std=0.5)
-    mean = microduck_mdp.posture_pose_match(env, **kw)
-    rms = microduck_mdp.posture_pose_match(env, reduce="rms", **kw)
+    mean = sitstand_rewards.posture_pose_match(env, **kw)
+    rms = sitstand_rewards.posture_pose_match(env, reduce="rms", **kw)
     assert torch.isclose(mean[1], torch.tensor(1.0)) and torch.isclose(rms[1], torch.tensor(1.0))
     assert mean[0] > 0.5     # the old per-joint mean paid standing legs most of the sit score
     assert rms[0] < 0.2      # the MSE form does not

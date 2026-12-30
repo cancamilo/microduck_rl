@@ -6,7 +6,7 @@ For domain randomization and pushes, a range of None switches that one off.
 from dataclasses import dataclass
 
 from mjlab_microduck.framework.task import TaskSettings
-from mjlab_microduck.mdp.rewards.spin import SPIN_PERIOD
+from mjlab_microduck.tasks.spin.rewards import SPIN_PERIOD
 
 Range = tuple[float, float]
 

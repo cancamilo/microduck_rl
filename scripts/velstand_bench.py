@@ -32,7 +32,7 @@ import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
 from mjlab_microduck import layout
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
-from mjlab_microduck.tasks import mdp as m
+from mjlab_microduck.mdp.events import spawn_states as m
 from mjlab_microduck.tasks.backlash import make_backlash_variant
 from mjlab_microduck.tasks.velstand.task import VelStandTask
 

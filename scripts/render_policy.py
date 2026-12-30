@@ -130,7 +130,7 @@ def render_kick(foot, onnx, device, seconds=4.0):
     robot = env.scene["robot"]
     mouth = env.command_manager.get_term("mouth")
     frames = []
-    from mjlab_microduck.tasks import mdp as m
+    from mjlab_microduck.mdp import joints as m
 
     servo = m._servo_joint_ids(env, robot)
     neck = [servo[i] for i in layout.NECK]

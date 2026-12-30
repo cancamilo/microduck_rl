@@ -13,10 +13,10 @@ import pytest
 @pytest.mark.parametrize(
     "statement",
     [
-        "from mjlab_microduck import mdp",
-        "from mjlab_microduck.mdp.rewards import spin",
+        "from mjlab_microduck.mdp.rewards import posture",
+        "from mjlab_microduck.tasks.spin import rewards",
         "from mjlab_microduck.framework import patches",
-        "from mjlab_microduck.tasks import mdp",
+        "from mjlab_microduck.tasks.velocity import task",
     ],
 )
 def test_first_import_is_clean(statement):

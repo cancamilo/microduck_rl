@@ -73,10 +73,10 @@ from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV, ppo_runner_cfg
 from mjlab_microduck.mdp.commands.velocity import VelocityCommandCommandOnlyCfg
 from mjlab_microduck.mdp.curriculums.events import event_param_curriculum
 from mjlab_microduck.mdp.curriculums.general import reward_weight
-from mjlab_microduck.mdp.events.roulade import reset_roulade_state
+from mjlab_microduck.tasks.roulade.events import reset_roulade_state
 from mjlab_microduck.mdp.rewards.posture import body_ang_vel_at_height, trunk_vertical_accel_penalty
 from mjlab_microduck.mdp.rewards.regularization import joint_torque_rate_l2
-from mjlab_microduck.mdp.rewards.roulade import (
+from mjlab_microduck.tasks.roulade.rewards import (
     roulade_flatness_penalty,
     roulade_head_pivot,
     roulade_height_after_roll,

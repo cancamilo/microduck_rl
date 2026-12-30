@@ -11,7 +11,7 @@ import math
 
 import torch
 
-from mjlab_microduck.tasks import mdp as microduck_mdp
+from mjlab_microduck.mdp.rewards import command_tracking as microduck_mdp
 
 
 class _Data:

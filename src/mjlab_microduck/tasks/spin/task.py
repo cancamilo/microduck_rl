@@ -51,7 +51,7 @@ from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommand, GroundPic
 from mjlab_microduck.mdp.curriculums.general import reward_weight
 from mjlab_microduck.mdp.rewards.regularization import joint_torques_l2, neck_action_rate_l2, neck_joint_pos_l2
 from mjlab_microduck.mdp.rewards.rollers import feet_flat_penalty
-from mjlab_microduck.mdp.rewards.spin import (
+from mjlab_microduck.tasks.spin.rewards import (
     SPIN_ACCEL_END,
     SPIN_BRAKE_END,
     SPIN_HOLD_END,

@@ -74,7 +74,7 @@ from mjlab_microduck.mdp.commands.pose import UniformPoseCommandCfg
 from mjlab_microduck.mdp.commands.sitstand import SitStandCommandCfg
 from mjlab_microduck.mdp.events.spawn_states import set_random_ground_state
 from mjlab_microduck.mdp.observations.command import zero_command_padding
-from mjlab_microduck.mdp.rewards.sitstand import seated_backward_tip, seated_head_command_jerk
+from mjlab_microduck.tasks.sitstand.rewards import seated_backward_tip, seated_head_command_jerk
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_STANDUP_ROBOT_CFG
 from mjlab_microduck.tasks.sitstand.curriculum import add_sitstand_curriculum
 from mjlab_microduck.tasks.sitstand.reward_terms import add_sitstand_rewards

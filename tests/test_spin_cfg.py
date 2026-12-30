@@ -1,5 +1,5 @@
 from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommandCfg
-from mjlab_microduck.mdp.rewards.spin import SPIN_ACCEL_END, SPIN_RATE_MAX
+from mjlab_microduck.tasks.spin.rewards import SPIN_ACCEL_END, SPIN_RATE_MAX
 from mjlab_microduck.tasks.roller_crouch.task import RollerCrouchTask
 from mjlab_microduck.tasks.spin.task import SpinTask
 

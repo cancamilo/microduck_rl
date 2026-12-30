@@ -10,7 +10,7 @@ import math
 
 import torch
 
-from mjlab_microduck.tasks import mdp as microduck_mdp
+from mjlab_microduck.tasks.sitstand import rewards as microduck_mdp
 from mjlab_microduck.tasks.sitstand.task import SitStandTask
 
 # ── cfg ───────────────────────────────────────────────────────────────────────

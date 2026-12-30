@@ -46,7 +46,7 @@ from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV, ppo_runner_cfg
 from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommand, GroundPickPhaseCommandCfg
 from mjlab_microduck.mdp.curriculums.general import reward_weight
 from mjlab_microduck.mdp.rewards.regularization import joint_torques_l2, neck_action_rate_l2
-from mjlab_microduck.mdp.rewards.roller_crouch import (
+from mjlab_microduck.tasks.roller_crouch.rewards import (
     crouch_forward_lean,
     crouch_glide_pose_by_phase,
     crouch_glide_pose_l1,

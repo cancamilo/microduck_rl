@@ -5,7 +5,7 @@ from mjlab.entity import Entity
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 
-from mjlab_microduck.mdp.rewards.ground_pick import _gp_phase
+from mjlab_microduck.tasks.ground_pick.rewards import _gp_phase
 
 
 def sample_mouth_payload(

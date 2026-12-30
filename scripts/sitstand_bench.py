@@ -41,7 +41,7 @@ from velstand_bench import OnnxMLP  # noqa: E402
 import mjlab_microduck.tasks  # noqa: F401,E402
 from mjlab.envs import ManagerBasedRlEnv  # noqa: E402
 from mjlab_microduck import layout  # noqa: E402
-from mjlab_microduck.tasks import mdp as m  # noqa: E402
+from mjlab_microduck.mdp import joints as m  # noqa: E402
 from mjlab_microduck.tasks.sitstand.task import SitStandTask  # noqa: E402
 
 SEATED_Z, STANDING_Z = 0.075, 0.10

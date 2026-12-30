@@ -15,6 +15,8 @@ maybe_submit_to_hf_jobs()
 # (checkpoints.py, docs/training_checkpoints.md). A no-op without the flag.
 maybe_init_checkpoint()
 
+# Importing this applies the mjlab patches every task relies on.
+from mjlab_microduck.framework import patches  # noqa: F401
 from mjlab_microduck.robot.microduck_constants import (
     MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG,
     MICRODUCK_BACKLASH_ROBOT_CFG,

@@ -27,7 +27,7 @@ from mjlab_microduck.mdp.rewards.posture import (
     upright_while_tall,
 )
 from mjlab_microduck.mdp.rewards.regularization import joint_torque_rate_l2
-from mjlab_microduck.mdp.rewards.sitstand import (
+from mjlab_microduck.tasks.sitstand.rewards import (
     neck_torque_when_tilted,
     posture_composite,
     posture_height_gaussian,
