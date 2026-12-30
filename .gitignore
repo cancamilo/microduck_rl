@@ -42,3 +42,6 @@ src/mjlab_microduck/robot/microduck_bak/
 src/mjlab_microduck/robot/microduck_fullexport/
 .DS_Store
 media/
+
+# "before" photos of scripts/refactor_check.py (machine-specific)
+.refactor_baseline/
