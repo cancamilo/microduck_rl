@@ -181,6 +181,10 @@ def make_microduck_velocity_rollers_env_cfg(
     cfg.rewards["pose"].params["std_standing"] = std_standing
     cfg.rewards["pose"].params["std_walking"] = std_walking
     cfg.rewards["pose"].params["std_running"] = std_running
+    # The mouth has its own tracking reward (and no std above).
+    cfg.rewards["pose"].params["asset_cfg"] = SceneEntityCfg(
+        "robot", joint_names=(r"^(?!mouth$).*",)
+    )
     cfg.rewards["pose"].params["walking_threshold"] = 0.01
     cfg.rewards["pose"].params["running_threshold"] = 0.5
     cfg.rewards["pose"].weight = 2.0
