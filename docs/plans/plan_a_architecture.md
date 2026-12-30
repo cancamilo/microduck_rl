@@ -1,6 +1,8 @@
 # Plan A: clean architecture
 
-Status: **plan only, nothing changed yet.**
+Status: **steps 0a–4 done on branch `architectural-refactoring`; waiting for the design review of
+the Dance pilot (step 4) before step 5.** Not done yet from 0a: the fork (nothing is pushed).
+The `pre-refactor` tag is local.
 
 ## Goal
 

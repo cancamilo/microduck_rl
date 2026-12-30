@@ -2,7 +2,7 @@
 side-to-side head tilt that takes two beats.
 
 Torch-free, so the CPU preview (scripts/dance_preview.py) can share it with the
-training reward (mdp.dance_pose_track) and scripts/infer_policy.py.
+training reward (tasks/dance/rewards.py) and scripts/infer_policy.py.
 """
 
 from __future__ import annotations

@@ -180,9 +180,11 @@ src/mjlab_microduck/
 │   ├── microduck/                    # MJCF exports, export configs, scenes, add_backlash.py
 │   └── microduck_constants.py        # robot cfgs, HOME frame, BAM actuator cfg
 ├── actuator/friction_dr_bam.py       # BAM + friction DR + backlash encoder feedback
+├── mdp/                              # reusable rewards, events, observations, commands
+├── framework/                        # task base class, shared features, training, patches
 ├── tasks/
 │   ├── __init__.py                   # task registration (base + backlash variants)
-│   ├── mdp.py                        # rewards, events, observations, custom classes
+│   ├── dance/                        # one folder per converted task
 │   ├── backlash.py                   # make_backlash_variant() env-cfg wrapper
 │   └── microduck_*_env_cfg.py        # one cfg module per task family
 ├── train_cli.py                      # `train` script (identical to mjlab's)

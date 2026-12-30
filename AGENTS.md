@@ -39,12 +39,21 @@ Never launch a long run without one.
 
 ## Repo map
 
-- `src/mjlab_microduck/tasks/mdp.py` — ALL custom MDP functions (rewards, events,
-  observations, commands, curricula). Add new functions here, grouped by task.
-- `src/mjlab_microduck/tasks/microduck_*_env_cfg.py` — one cfg module per task
-  family. `microduck_velocity_env_cfg.py` is the main walking recipe AND the
-  shared base (robot, DR, obs, commands) other envs build on or mirror.
-- `src/mjlab_microduck/tasks/__init__.py` — task registration (base + `-Backlash-` variants).
+- `src/mjlab_microduck/mdp/` — reusable MDP building blocks (observations, rewards, events,
+  commands, curriculums, terminations), grouped by subject. A function used by one task lives
+  in that task's folder; used by two or more, here. `mdp/api.py` re-exports every public term
+  (`from mjlab_microduck import mdp`); `tasks/mdp.py` is the temporary old import path.
+- `src/mjlab_microduck/framework/` — the shared skeleton: `task.py` (`MicroduckTask`),
+  `features/` (sensors, sensor realism, domain randomization, NaN guard, mouth),
+  `training.py` (runner + PPO config builder), `patches.py` (every mjlab / rsl_rl patch).
+- `src/mjlab_microduck/tasks/<skill>/` — one folder per task class (`task.py`, `settings.py`,
+  `rewards.py`). So far only `dance/`; a refactor in progress (docs/plans/plan_a_architecture.md)
+  is converting the others.
+- `src/mjlab_microduck/tasks/microduck_*_env_cfg.py` — the tasks not yet converted.
+  `microduck_velocity_env_cfg.py` is the main walking recipe AND the shared base (robot, DR,
+  obs, commands) other envs build on or mirror.
+- `src/mjlab_microduck/tasks/__init__.py` — task registration (base + `-Backlash-` variants);
+  `tasks/registry.py` registers task classes.
 - `src/mjlab_microduck/tasks/backlash.py` — wraps any env cfg into its backlash twin.
 - `src/mjlab_microduck/robot/microduck_constants.py` — robot cfgs, HOME frame, BAM actuator cfg.
 - `src/mjlab_microduck/robot/microduck/` — MJCF exports from Onshape
@@ -74,6 +83,7 @@ Never launch a long run without one.
   constant-command episodic/perpetual policies are publishable (phase/posture-flag are the set's).
 - `scripts/` — export wrapper, infer, sim2real comparison, wandb helpers.
 - `tests/` — cfg-invariant and mdp-function regression tests (CPU, no GPU needed).
+  `scripts/refactor_check.py save|check` proves a refactor changed no config or behaviour.
 
 ## MJCF export (Onshape → MuJoCo) — the procedure
 
@@ -134,7 +144,7 @@ previous model before anything else touches them.
   `src/mjlab_microduck/layout.py`; import it, never write a raw obs/joint index.
   An env that doesn't use a command slot ZERO-PADS it (keep the obs term,
   sample tiny ranges) — never delete a slot. Every env calls
-  `microduck_mdp.add_mouth_command(cfg)` right after its body_command term
+  `add_mouth_command(cfg)` (framework/features/mouth.py) right after its body_command term
   (tests/test_mouth_layout.py checks all registered tasks).
 - **The mouth is a policy joint (since 2026-12).** The runtime writes the mouth
   target into the mouth command slot (talking, emotions); the policy moves the
@@ -160,7 +170,7 @@ previous model before anything else touches them.
   MEANING at the same width (joint order, mouth range/home, a padded slot put to use) → new
   name here AND in the daemon (`Family::layout`). `publish` manifests declare `model_api` 3 for
   65 → 15 (1 for legacy 61 → 14), so a pre-mouth daemon says "update the daemon first".
-- **Legacy checkpoints load into 65D envs automatically** (mdp.py Patch 6,
+- **Legacy checkpoints load into 65D envs automatically** (framework/patches.py Patch 6,
   `legacy_ckpt.py`): actor/critic inputs are mapped per obs term, the mouth
   columns get zero weights + a neutral normalizer, the mouth action a zero
   output row, Adam moments alike — function-preserving, checked numerically on
@@ -173,7 +183,7 @@ previous model before anything else touches them.
   `_servo_joint_ids` refuses a model whose servo joints differ from
   `layout.JOINT_NAMES`. On roller/backlash models, passive joints INTERLEAVE —
   never hardcode joint indices in mdp functions; use the `_servo_joint_ids` /
-  `_servo_joint_pos` helpers in mdp.py (identity on plain models, correct
+  `_servo_joint_pos` helpers in mdp/joints.py (identity on plain models, correct
   everywhere else), and regexes meaning "the legs" must exclude `mouth$` as
   well as neck/head.
 - **Unactuated joints are all named `passive_*`** (wheels, backlash hinges).
@@ -270,7 +280,7 @@ previous model before anything else touches them.
 
 ## Reward design — rules that were each learned the hard way
 
-- **Sign convention (bit four envs):** mdp.py has two penalty styles. mjlab-base
+- **Sign convention (bit four envs):** mdp/ has two penalty styles. mjlab-base
   cost functions return ≥ 0 → negative weight. Self-negating microduck functions
   (`*_penalty`, `*_l1` returning ≤ 0) → POSITIVE weight. A negative weight on a
   self-negating penalty double-negates into a reward for the violation, and the
@@ -361,7 +371,7 @@ previous model before anything else touches them.
 - **Warm start ≠ resume.** mjlab's runner stores `common_step_counter` in the
   checkpoint and restores it (plus the iteration) on load, so loading another
   task's checkpoint jumps every step-based curriculum to its final stage in
-  iteration 1. Prefix `MICRODUCK_WARM_START=1` (mdp.py Patch 5, forwarded to HF
+  iteration 1. Prefix `MICRODUCK_WARM_START=1` (framework/patches.py Patch 5, forwarded to HF
   Jobs) to restart both at 0 while keeping weights/normalizer/optimizer. Also
   collapse the inherited curricula of the SOURCE task to their final stage in
   the target cfg (see `_collapse_curricula_to_final` in velstand) — the loaded

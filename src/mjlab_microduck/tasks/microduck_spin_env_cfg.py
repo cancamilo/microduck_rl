@@ -83,7 +83,7 @@ from mjlab_microduck.robot.microduck_constants import MICRODUCK_WALK_ROLLERS_ROB
 from mjlab_microduck.tasks import mdp as microduck_mdp
 from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
 
-# Enveloppe de phase : constantes canoniques définies dans mdp.py.
+# Enveloppe de phase : constantes canoniques définies dans mdp/rewards/spin.py.
 SPIN_PERIOD = microduck_mdp.SPIN_PERIOD
 _ENVELOPE = {
     "rate_max": microduck_mdp.SPIN_RATE_MAX,

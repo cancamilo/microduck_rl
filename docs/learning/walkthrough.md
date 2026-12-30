@@ -172,7 +172,7 @@ This is the core of the project. Read these files alongside the tables:
 
 - [`layout.py`](../../src/mjlab_microduck/layout.py): the exact order of every input and output
 - [`microduck_velocity_env_cfg.py`](../../src/mjlab_microduck/tasks/microduck_velocity_env_cfg.py): the walking task
-- [`mdp.py`](../../src/mjlab_microduck/tasks/mdp.py): custom reward and observation functions (standard ones, such as `air_time`, come from mjlab)
+- [`mdp/`](../../src/mjlab_microduck/mdp): custom reward and observation functions (standard ones, such as `air_time`, come from mjlab)
 - [`AGENTS.md`](../../AGENTS.md): lessons learned the hard way (read "Reward design")
 
 **Timing:** physics runs every 5 ms, and the policy acts every 4 physics steps (50 Hz). A training

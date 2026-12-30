@@ -100,8 +100,8 @@ def install_init_checkpoint_patch() -> None:
 
     mjlab's train script resumes with `runner.load(path)` then `runner.learn(...)`; this does the same
     for a spec mjlab cannot resolve itself. `load` restores the iteration and `common_step_counter`
-    (a resume: curricula stay where the checkpoint left them) — with MICRODUCK_WARM_START=1, mdp.py's
-    Patch 5 resets both (a warm start).
+    (a resume: curricula stay where the checkpoint left them) — with MICRODUCK_WARM_START=1,
+    framework/patches.py Patch 5 resets both (a warm start).
     """
     from mjlab.rl.runner import MjlabOnPolicyRunner
 

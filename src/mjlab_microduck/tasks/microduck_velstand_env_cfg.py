@@ -38,7 +38,7 @@ What changed vs the 2026-07 design (kept below, still valid):
     The env var matters: mjlab's runner restores common_step_counter (90 000)
     and the iteration (3750) from the checkpoint, which would jump every
     step-based curriculum below to its final stage in iteration 1 (seen in the
-    first smoke test). MICRODUCK_WARM_START=1 (tasks/mdp.py Patch 5) restarts
+    first smoke test). MICRODUCK_WARM_START=1 (framework/patches.py Patch 5) restarts
     both at 0 after loading weights / normalizers / optimizer, so the
     curricula below are relative to THIS run's start. Do NOT warm-start from the stand
     expert (69u48n8l): its obs normalizer has twist std 0.005 — walking

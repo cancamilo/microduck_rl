@@ -10,7 +10,7 @@ one did, whatever the mouth inputs, and outputs mouth action 0 (= HOME).
 verify_extension() checks that numerically before anything uses the result.
 
 Used for
-  - warm starts / resumes from legacy checkpoints (mdp.py Patch 6, automatic
+  - warm starts / resumes from legacy checkpoints (framework/patches.py Patch 6, automatic
     when the checkpoint's actor input is 61 and the env's is 65);
   - legacy BC teachers in distill.py (stand expert, walk anchor), whose mouth
     output is then excluded from the BC loss.
