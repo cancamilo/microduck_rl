@@ -1,12 +1,20 @@
 import pytest
 
-from mjlab_microduck.tasks.microduck_roller_standup_env_cfg import (
-    EPISODE_LENGTH_S,
-    make_microduck_roller_standup_env_cfg,
+from mjlab_microduck.tasks.roller_standup.settings import (
+    LEG_JOINTS,
+    NECK_JOINTS,
+    WHEEL_JOINTS,
+    RollerStandUpSettings,
 )
-from mjlab_microduck.tasks.microduck_velocity_rollers_env_cfg import (
-    make_microduck_velocity_rollers_env_cfg,
-)
+from mjlab_microduck.tasks.roller_standup.task import RollerStandUpTask
+from mjlab_microduck.tasks.rollers.task import RollersTask
+
+SETTINGS = RollerStandUpSettings()
+
+
+def make_microduck_roller_standup_env_cfg(play: bool = False):
+    return RollerStandUpTask().build(play)
+
 
 # Récompenses de PATINAGE : elles ne doivent pas survivre dans un env de relevé.
 SKATING_REWARDS = (
@@ -34,7 +42,7 @@ def test_env_builds_train_and_play():
 def test_episode_is_short():
     # Épisode court : monter puis stabiliser, comme standup (6 s).
     cfg = make_microduck_roller_standup_env_cfg()
-    assert cfg.episode_length_s == EPISODE_LENGTH_S == 6.0
+    assert cfg.episode_length_s == SETTINGS.episode_length_s == 6.0
 
 
 def test_no_skating_rewards_survive():
@@ -63,7 +71,7 @@ def test_smoothness_regularisers_kept():
 
 def test_twist_command_is_neutralised():
     # Pas de pilotage : la policy se déploie en --standing, où le runtime laisse
-    # le slot twist à zéro (cf. infer_policy.py:239).
+    # le slot twist à zéro (cf. StandMode dans mjlab_microduck/deploy/modes.py).
     cfg = make_microduck_roller_standup_env_cfg()
     cmd = cfg.commands["twist"]
     assert cmd.ranges.lin_vel_x == (-0.01, 0.01)
@@ -77,12 +85,15 @@ def test_twist_command_is_neutralised():
 def test_twist_command_is_not_heading_relative():
     # L'env roller installe un RelativeHeadingVelocityCommandCfg (cmd[2] = erreur
     # de cap, calculée en interne). Ici cmd[2] doit être un vrai zéro bruité.
-    from mjlab_microduck.tasks import mdp as microduck_mdp
+    from mjlab_microduck.mdp.commands.velocity import (
+        RelativeHeadingVelocityCommandCfg,
+        VelocityCommandCommandOnlyCfg,
+    )
 
     cfg = make_microduck_roller_standup_env_cfg()
     cmd = cfg.commands["twist"]
-    assert isinstance(cmd, microduck_mdp.VelocityCommandCommandOnlyCfg)
-    assert not isinstance(cmd, microduck_mdp.RelativeHeadingVelocityCommandCfg)
+    assert isinstance(cmd, VelocityCommandCommandOnlyCfg)
+    assert not isinstance(cmd, RelativeHeadingVelocityCommandCfg)
 
 
 def test_obs_nan_policy_sanitize():
@@ -96,7 +107,7 @@ def test_obs_nan_policy_sanitize():
 def test_obs_parity_with_roller_env():
     # Parité 61D obligatoire : sinon l'ONNX ne se charge pas dans un slot runtime.
     standup = make_microduck_roller_standup_env_cfg()
-    roller = make_microduck_velocity_rollers_env_cfg()
+    roller = RollersTask().build()
     for grp in ("actor", "critic"):
         assert list(standup.observations[grp].terms.keys()) == list(
             roller.observations[grp].terms.keys()
@@ -120,19 +131,14 @@ def test_task_is_registered():
 
 
 def test_joint_indices_match_actual_roller_model():
-    """Verrou : _LEG_JOINTS / _NECK_JOINTS sont des indices en VUE SERVO (les
+    """Verrou : LEG_JOINTS / NECK_JOINTS sont des indices en VUE SERVO (les
     récompenses de pose indexent _servo_joint_pos, sans les roues passive_*),
-    _WHEEL_JOINTS des indices BRUTS du modèle à roues. Compile le vrai MjSpec
+    WHEEL_JOINTS des indices BRUTS du modèle à roues. Compile le vrai MjSpec
     du robot rollers et vérifie les noms aux indices utilisés. Pur CPU, pas de sim.
     """
     import mujoco
 
     from mjlab_microduck.robot.microduck_constants import get_walk_rollers_spec
-    from mjlab_microduck.tasks.microduck_roller_standup_env_cfg import (
-        _LEG_JOINTS,
-        _NECK_JOINTS,
-        _WHEEL_JOINTS,
-    )
 
     model = get_walk_rollers_spec().compile()
     articulated = [
@@ -142,22 +148,22 @@ def test_joint_indices_match_actual_roller_model():
     ]
     servo = [n for n in articulated if not n.startswith("passive_")]
 
-    assert [servo[i] for i in _LEG_JOINTS] == [
+    assert [servo[i] for i in LEG_JOINTS] == [
         "left_hip_yaw", "left_hip_roll", "left_hip_pitch", "left_knee", "left_ankle",
         "right_hip_yaw", "right_hip_roll", "right_hip_pitch", "right_knee", "right_ankle",
     ]
-    assert [servo[i] for i in _NECK_JOINTS] == [
+    assert [servo[i] for i in NECK_JOINTS] == [
         "neck_pitch", "head_pitch", "head_yaw", "head_roll",
     ]
-    assert [articulated[i] for i in _WHEEL_JOINTS] == [
+    assert [articulated[i] for i in WHEEL_JOINTS] == [
         "passive_LF_wheel", "passive_LR_wheel", "passive_RF_wheel", "passive_RR_wheel",
     ]
     # Vue servo : jambes + cou + mouth couvrent tous les servos sans recouvrement ;
     # les roues sont exactement les joints passive_*.
     from mjlab_microduck import layout
-    assert sorted(_LEG_JOINTS + _NECK_JOINTS + [layout.MOUTH]) == list(range(len(servo)))
+    assert sorted(LEG_JOINTS + NECK_JOINTS + [layout.MOUTH]) == list(range(len(servo)))
     assert servo[layout.MOUTH] == "mouth"
-    assert sorted(_WHEEL_JOINTS) == [i for i, n in enumerate(articulated) if n.startswith("passive_")]
+    assert sorted(WHEEL_JOINTS) == [i for i, n in enumerate(articulated) if n.startswith("passive_")]
 
 
 def test_recovery_rewards_present_with_expected_weights():
@@ -187,30 +193,23 @@ def test_recovery_rewards_present_with_expected_weights():
 
 
 def test_recovery_rewards_use_roller_heights_not_walker_heights():
-    from mjlab_microduck.tasks.microduck_roller_standup_env_cfg import (
-        ROLLER_PRONE_Z,
-        ROLLER_STAND_Z,
-    )
-
     cfg = make_microduck_roller_standup_env_cfg()
-    assert ROLLER_STAND_Z == 0.138  # PAS le 0.115 du modèle sans roues
+    assert SETTINGS.stand_z == 0.138  # PAS le 0.115 du modèle sans roues
     for name in ("height_stand", "height_stand_sharp", "height_stand_l1"):
-        assert cfg.rewards[name].params["target_height"] == ROLLER_STAND_Z
-    assert cfg.rewards["standing_composite"].params["target_height"] == ROLLER_STAND_Z
+        assert cfg.rewards[name].params["target_height"] == SETTINGS.stand_z
+    assert cfg.rewards["standing_composite"].params["target_height"] == SETTINGS.stand_z
     # com_upward_velocity se coupe juste AU-DESSUS de la cible (10 mm de marge),
     # sinon la policy se gare à l'altitude de coupure sans finir la montée.
-    assert cfg.rewards["com_upward_velocity"].params["max_height"] == ROLLER_STAND_Z + 0.010
+    assert cfg.rewards["com_upward_velocity"].params["max_height"] == SETTINGS.stand_z + 0.010
     # upright_sharp est gatée entre le repos au sol et la station debout.
-    assert cfg.rewards["upright_sharp"].params["height_low"] == ROLLER_PRONE_Z
-    assert cfg.rewards["upright_sharp"].params["height_high"] == ROLLER_STAND_Z
+    assert cfg.rewards["upright_sharp"].params["height_low"] == SETTINGS.prone_z
+    assert cfg.rewards["upright_sharp"].params["height_high"] == SETTINGS.stand_z
 
 
 def test_pose_rewards_target_legs_only_at_roller_indices():
-    from mjlab_microduck.tasks.microduck_roller_standup_env_cfg import _LEG_JOINTS
-
     cfg = make_microduck_roller_standup_env_cfg()
     for name in ("pose_stand_legs", "pose_stand_l1", "standing_composite"):
-        assert cfg.rewards[name].params["joint_indices"] == _LEG_JOINTS
+        assert cfg.rewards[name].params["joint_indices"] == LEG_JOINTS
         # target_overrides=None → la cible est HOME (default_joint_pos).
         assert cfg.rewards[name].params["target_overrides"] is None
 

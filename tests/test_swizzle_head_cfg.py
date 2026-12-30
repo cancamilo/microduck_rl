@@ -1,15 +1,11 @@
 from mjlab.tasks.velocity import mdp
-from mjlab_microduck.tasks.microduck_velocity_swizzle_env_cfg import (
-    make_microduck_velocity_swizzle_env_cfg,
-)
-from mjlab_microduck.tasks.microduck_velocity_rollers_env_cfg import (
-    make_microduck_velocity_rollers_env_cfg,
-)
+from mjlab_microduck.tasks.rollers.task import RollersTask
+from mjlab_microduck.tasks.swizzle.task import SwizzleTask
 
 
 def test_swizzle_head_control_wired():
-    cfg = make_microduck_velocity_swizzle_env_cfg()
-    roller_cfg = make_microduck_velocity_rollers_env_cfg()
+    cfg = SwizzleTask().build()
+    roller_cfg = RollersTask().build()
 
     # Head-pose command term exists.
     assert "head_pose" in cfg.commands

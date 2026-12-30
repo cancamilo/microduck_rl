@@ -1,7 +1,9 @@
-from mjlab_microduck.tasks.microduck_roller_slope_env_cfg import (
-    make_microduck_roller_slope_env_cfg,
-)
+from mjlab_microduck.tasks.roller_slope.task import RollerSlopeTask
 from mjlab_microduck.tasks.slope_terrain import FlatRampTerrainCfg
+
+
+def make_microduck_roller_slope_env_cfg(play: bool = False):
+    return RollerSlopeTask().build(play)
 
 
 def test_terrain_is_flat_ramp_generator():
