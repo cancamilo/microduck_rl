@@ -42,7 +42,7 @@ import mjlab_microduck.tasks  # noqa: F401,E402
 from mjlab.envs import ManagerBasedRlEnv  # noqa: E402
 from mjlab_microduck import layout  # noqa: E402
 from mjlab_microduck.tasks import mdp as m  # noqa: E402
-from mjlab_microduck.tasks import microduck_sitstand_env_cfg as ss  # noqa: E402
+from mjlab_microduck.tasks.sitstand.task import SitStandTask  # noqa: E402
 
 SEATED_Z, STANDING_Z = 0.075, 0.10
 TIP_RANGE = (1.5, 3.25)
@@ -50,7 +50,7 @@ COM_SWEEP = 0.015  # = the sitstand com_range curriculum's final stage
 
 
 def build_env(num_envs, device, seed, render_mode=None, viewer=None):
-    cfg = ss.make_microduck_sitstand_env_cfg(play=False)
+    cfg = SitStandTask().build()
     cfg.scene.num_envs = num_envs
     cfg.seed = seed
     cfg.episode_length_s = 1e5

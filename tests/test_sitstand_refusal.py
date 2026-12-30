@@ -5,14 +5,11 @@ lock that they no longer do.
 
 import torch
 
+from mjlab_microduck import layout
 from mjlab_microduck.mdp.rewards import sitstand as sitstand_rewards
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks.microduck_sitstand_env_cfg import (
-    SITTING_TARGET_OVERRIDES,
-    STAND_UPRIGHT_Z,
-    _LEG_JOINTS,
-    make_microduck_sitstand_env_cfg,
-)
+from mjlab_microduck.tasks.sitstand.settings import SITTING_TARGET_OVERRIDES, SitStandSettings
+from mjlab_microduck.tasks.sitstand.task import SitStandTask
 
 
 class _Ns:
@@ -36,15 +33,15 @@ def _fake(alpha, z=0.115):
 
 
 def test_cfg_wires_both_fixes():
-    r = make_microduck_sitstand_env_cfg().rewards
+    r = SitStandTask().build().rewards
     assert r["upright_while_tall"].params["command_name"] == "twist"
     assert r["upright_while_tall"].weight > 0
     assert r["posture_pose_legs"].params["reduce"] == "rms"
 
 
 def test_tall_upright_pays_only_while_stand_is_commanded():
-    env = _fake([0.0, 0.5, 1.0], z=STAND_UPRIGHT_Z + 0.01)
-    cfg = make_microduck_sitstand_env_cfg().rewards["upright_while_tall"].params
+    env = _fake([0.0, 0.5, 1.0], z=SitStandSettings.stand_upright_z + 0.01)
+    cfg = SitStandTask().build().rewards["upright_while_tall"].params
     r = microduck_mdp.upright_while_tall(env, cfg["height_low"], cfg["height_high"],
                                          command_name="twist")
     assert torch.allclose(r, torch.tensor([1.0, 0.5, 0.0]))
@@ -56,8 +53,6 @@ def test_tall_upright_pays_only_while_stand_is_commanded():
 def test_standing_legs_score_little_against_the_sit_target(monkeypatch):
     env = _fake([1.0, 1.0])
     home = torch.zeros(2, 15)
-    from mjlab_microduck import layout
-
     for name, v in (("left_hip_roll", -0.0873), ("left_hip_pitch", -0.4579), ("left_ankle", 0.4530),
                     ("right_hip_roll", 0.0873), ("right_hip_pitch", 0.4579), ("right_ankle", -0.4530)):
         home[:, layout.JOINT_NAMES.index(name)] = v
@@ -67,7 +62,7 @@ def test_standing_legs_score_little_against_the_sit_target(monkeypatch):
     monkeypatch.setattr(sitstand_rewards, "_servo_default_joint_pos", lambda e, a: home)
     monkeypatch.setattr(sitstand_rewards, "_servo_joint_pos", lambda e, a: pos)
     kw = dict(command_name="twist", sit_overrides=SITTING_TARGET_OVERRIDES,
-              joint_indices=_LEG_JOINTS, std=0.5)
+              joint_indices=list(layout.LEGS), std=0.5)
     mean = microduck_mdp.posture_pose_match(env, **kw)
     rms = microduck_mdp.posture_pose_match(env, reduce="rms", **kw)
     assert torch.isclose(mean[1], torch.tensor(1.0)) and torch.isclose(rms[1], torch.tensor(1.0))

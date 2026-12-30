@@ -11,22 +11,20 @@ import math
 import torch
 
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks.microduck_sitstand_env_cfg import (
-    make_microduck_sitstand_env_cfg,
-)
+from mjlab_microduck.tasks.sitstand.task import SitStandTask
 
 # ── cfg ───────────────────────────────────────────────────────────────────────
 
 
 def test_neck_strain_is_cost_with_negative_weight():
-    r = make_microduck_sitstand_env_cfg().rewards["neck_strain_leaned"]
+    r = SitStandTask().build().rewards["neck_strain_leaned"]
     # neck_torque_when_tilted returns ≥ 0 (mjlab cost style) → weight must be < 0.
     assert r.func is microduck_mdp.neck_torque_when_tilted
     assert r.weight < 0
 
 
 def test_perturbation_events_start_disabled_and_ramp():
-    cfg = make_microduck_sitstand_env_cfg()
+    cfg = SitStandTask().build()
     jerk, tip = cfg.events["seated_head_jerk"], cfg.events["seated_tip"]
     assert jerk.mode == "interval" and tip.mode == "interval"
     assert jerk.params["prob"] == 0.0
