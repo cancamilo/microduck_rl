@@ -44,7 +44,6 @@ from mjlab_microduck.mdp.curriculums.general import (
     termination_param_curriculum,
     terrain_levels_slope,
 )
-from mjlab_microduck.mdp.events.ball import reset_ball_in_front_of_foot
 from mjlab_microduck.mdp.events.domain_randomization import (
     expand_bam_friction_fields,
     randomize_bam_friction,
@@ -60,7 +59,6 @@ from mjlab_microduck.mdp.events.spawn_states import (
     _uniform_random_quat,
     maybe_set_random_prone_orientation,
     randomize_base_orientation,
-    randomize_neck_start,
     randomize_servo_joints_uniform,
     set_random_crouch_state,
     set_random_ground_state,
@@ -85,7 +83,6 @@ from mjlab_microduck.mdp.observations.backlash import (
     joint_pos_rel_backlash,
     joint_vel_rel_backlash,
 )
-from mjlab_microduck.mdp.observations.ball import ball_pos_in_base, ball_vel_in_base
 from mjlab_microduck.mdp.observations.command import zero_command_padding
 from mjlab_microduck.mdp.observations.contact import (
     _finite,
@@ -99,12 +96,6 @@ from mjlab_microduck.mdp.observations.imu import (
     projected_gravity,
     projected_gravity_imu_misaligned,
     raw_accelerometer,
-)
-from mjlab_microduck.mdp.rewards.ball_kick import (
-    _ball_kick_dir,
-    ball_forward_velocity,
-    ball_speed_overshoot_penalty,
-    single_foot_grounded_reward,
 )
 from mjlab_microduck.mdp.rewards.command_tracking import (
     body_pose_tracking_6d,
@@ -176,10 +167,8 @@ from mjlab_microduck.mdp.rewards.regularization import (
     joint_deviation_l1,
     joint_torque_rate_l2,
     joint_torques_l2,
-    leg_joint_vel_l2,
     neck_action_rate_l2,
     neck_joint_pos_l2,
-    neck_joint_vel_l2,
 )
 from mjlab_microduck.mdp.rewards.roller_crouch import (
     _crouch_pose_error,

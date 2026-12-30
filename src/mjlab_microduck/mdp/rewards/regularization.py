@@ -7,7 +7,6 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from mjlab_microduck import layout as _layout
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
-from mjlab_microduck.mdp.joints import _servo_joint_vel
 
 
 def neck_action_rate_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
@@ -43,54 +42,6 @@ def neck_action_rate_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEF
     env._prev_neck_actions = neck_actions.clone()
 
     return torch.sum(torch.square(action_rate), dim=1)
-
-
-def neck_joint_vel_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
-    """
-    Penalize neck joint velocities to keep head stable.
-    Neck joints are indices 5-8 (4 joints total).
-
-    Args:
-        env: The environment
-        asset_cfg: Asset configuration
-
-    Returns:
-        Penalty tensor of shape (num_envs,)
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-
-    # Get neck joint indices (neck_pitch, head_pitch, head_yaw, head_roll).
-    # Servo view: passive_* joints (backlash, wheels) don't shift the indices.
-    neck_joint_indices = list(_layout.NECK)
-    joint_vel = _servo_joint_vel(env, asset)
-    neck_joint_vel = joint_vel[:, neck_joint_indices]
-
-    # Return L2 squared norm of neck joint velocities
-    return torch.sum(torch.square(neck_joint_vel), dim=1)
-
-
-def leg_joint_vel_l2(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
-    """
-    Penalize leg joint velocities to encourage smoother, less dynamic motion.
-    Leg joints: layout.LEGS (10 joints).
-
-    Args:
-        env: The environment
-        asset_cfg: Asset configuration
-
-    Returns:
-        Penalty tensor of shape (num_envs,)
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-
-    # Get leg joint indices (layout.LEGS: left leg 0-4, right leg 10-14).
-    # Servo view: passive_* joints (backlash, wheels) don't shift the indices.
-    leg_joint_indices = list(_layout.LEGS)
-    joint_vel = _servo_joint_vel(env, asset)
-    leg_joint_vel = joint_vel[:, leg_joint_indices]
-
-    # Return L2 squared norm of leg joint velocities
-    return torch.sum(torch.square(leg_joint_vel), dim=1)
 
 
 _NECK_JOINT_CFG = SceneEntityCfg("robot", joint_names=(r"^(?!passive_).*(neck|head).*",))
