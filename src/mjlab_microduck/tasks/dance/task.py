@@ -17,7 +17,7 @@ from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommandCfg
 from mjlab_microduck.mdp.rewards.locomotion import feet_grounded_reward
 from mjlab_microduck.tasks.dance.rewards import dance_pose_l1, dance_pose_track
 from mjlab_microduck.tasks.dance.settings import DANCE_JOINTS, REST_JOINTS, DanceSettings
-from mjlab_microduck.tasks.microduck_velocity_env_cfg import make_microduck_velocity_env_cfg
+from mjlab_microduck.tasks.velocity.task import VelocityTask
 
 WALKING_REWARDS = (
     "pose",
@@ -41,7 +41,7 @@ class DanceTask(MicroduckTask):
     settings: DanceSettings
 
     def base_cfg(self, play: bool) -> ManagerBasedRlEnvCfg:
-        return make_microduck_velocity_env_cfg(play=play)
+        return VelocityTask().build(play=play)
 
     def add_commands(self, cfg: ManagerBasedRlEnvCfg) -> None:
         twist = cfg.commands["twist"]

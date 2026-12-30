@@ -19,7 +19,7 @@ of leaving the reward quietly pushing the policy into a crouch.
 
 Envs are discovered, not hardcoded: any variant that builds on the roller recipe
 and reuses ``com_height_target`` is covered as soon as its module exists. The
-ice-skate variant inherits the band verbatim (it calls the roller factory and
+ice-skate variant inherits the band verbatim (it builds on the rollers task and
 never redefines the term), so it is the one that most needs this check — it is
 listed here and skips cleanly while it is still out of tree.
 """
@@ -35,18 +35,18 @@ from mjlab_microduck.robot import microduck_constants as C
 
 _SCENE_DIR = C.MICRODUCK_GROUNDCONTACT_ROLLERS_XML.parent
 
-# (module, factory, scene). The scenes carry the terrain; the robot XMLs alone
+# (module, task class, scene). The scenes carry the terrain; the robot XMLs alone
 # have no floor to stand on, and com_height_target reads a WORLD z, not the
 # trunk-minus-foot stance height a kinematic check would give.
 ENVS = {
     "rollers": (
-        "mjlab_microduck.tasks.microduck_velocity_rollers_env_cfg",
-        "make_microduck_velocity_rollers_env_cfg",
+        "mjlab_microduck.tasks.rollers.task",
+        "RollersTask",
         "scene_rollers.xml",
     ),
     "ice_skate": (
-        "mjlab_microduck.tasks.microduck_velocity_ice_skate_env_cfg",
-        "make_microduck_velocity_ice_skate_env_cfg",
+        "mjlab_microduck.tasks.ice_skate.task",
+        "IceSkateTask",
         "scene_ice_skate.xml",
     ),
 }
@@ -61,7 +61,7 @@ _MAX_TILT_DEG = 5.0
 
 def _load(name):
     """(cfg, scene path) for an env, skipping one that is not in the tree yet."""
-    module_name, factory_name, scene = ENVS[name]
+    module_name, class_name, scene = ENVS[name]
     try:
         module = importlib.import_module(module_name)
     except ModuleNotFoundError:
@@ -69,7 +69,7 @@ def _load(name):
     scene_path = _SCENE_DIR / scene
     if not scene_path.exists():
         pytest.skip(f"{name}: {scene_path.name} is not in this tree")
-    return getattr(module, factory_name)(), scene_path
+    return getattr(module, class_name)().build(), scene_path
 
 
 def _standing_trunk_z(scene_xml) -> float:

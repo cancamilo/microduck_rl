@@ -1,3 +1,9 @@
+"""The task list. Importing this package registers every task with mjlab.
+
+Each task is a folder here: `task.py` (how it is built) and `settings.py` (its
+numbers). To add a task, add a folder and register it below.
+"""
+
 from mjlab_microduck.train_hook import maybe_init_checkpoint, maybe_submit_to_hf_jobs
 
 # `train <task> ... --hf-jobs` submits to HF Jobs and exits here, before any
@@ -9,224 +15,6 @@ maybe_submit_to_hf_jobs()
 # (checkpoints.py, docs/training_checkpoints.md). A no-op without the flag.
 maybe_init_checkpoint()
 
-from mjlab.tasks.registry import register_mjlab_task
-
-from mjlab_microduck.framework.training import MicroduckOnPolicyRunner
-
-
-from .microduck_velocity_env_cfg import (
-    make_microduck_velocity_env_cfg,
-    MicroduckRlCfg,
-)
-from .microduck_standup_env_cfg import (
-    make_microduck_standup_env_cfg,
-    MicroduckStandUpRlCfg,
-)
-from .microduck_velstand_env_cfg import (
-    make_microduck_velstand_env_cfg,
-    MicroduckVelStandRlCfg,
-)
-from .microduck_ground_pick_env_cfg import (
-    make_microduck_ground_pick_env_cfg,
-    MicroduckGroundPickRlCfg,
-)
-from .microduck_sitstand_env_cfg import (
-    make_microduck_sitstand_env_cfg,
-    MicroduckSitStandRlCfg,
-)
-from .microduck_velocity_rollers_env_cfg import (
-    make_microduck_velocity_rollers_env_cfg,
-    MicroduckRollersRlCfg,
-)
-from .microduck_velocity_swizzle_env_cfg import (
-    make_microduck_velocity_swizzle_env_cfg,
-    MicroduckSwizzleRlCfg,
-)
-from .microduck_roller_crouch_env_cfg import (
-    make_microduck_roller_crouch_env_cfg,
-    MicroduckRollerCrouchRlCfg,
-)
-from .microduck_roller_slope_env_cfg import (
-    make_microduck_roller_slope_env_cfg,
-    MicroduckRollerSlopeRlCfg,
-)
-from .microduck_roller_standup_env_cfg import (
-    make_microduck_roller_standup_env_cfg,
-    MicroduckRollerStandUpRlCfg,
-)
-from .microduck_spin_env_cfg import (
-    make_microduck_spin_env_cfg,
-    MicroduckSpinRlCfg,
-)
-from .microduck_roulade_env_cfg import (
-    make_microduck_roulade_env_cfg,
-    MicroduckRouladeRlCfg,
-)
-from .backlash import make_backlash_variant
-from .ball_kick.task import BallKickTask
-from .dance.task import DanceTask
-from .registry import register
-
-# Standard velocity task
-register_mjlab_task(
-    task_id="Mjlab-Velocity-Flat-MicroDuck",
-    env_cfg=make_microduck_velocity_env_cfg(),
-    play_env_cfg=make_microduck_velocity_env_cfg(play=True),
-    rl_cfg=MicroduckRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-register_mjlab_task(
-    task_id="Mjlab-Velocity-Rough-MicroDuck",
-    env_cfg=make_microduck_velocity_env_cfg(rough=True),
-    play_env_cfg=make_microduck_velocity_env_cfg(play=True, rough=True),
-    rl_cfg=MicroduckRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# VelStand — walking + fall recovery + body pose control in one policy.
-register_mjlab_task(
-    task_id="Mjlab-VelStand-Flat-MicroDuck",
-    env_cfg=make_microduck_velstand_env_cfg(),
-    play_env_cfg=make_microduck_velstand_env_cfg(play=True),
-    rl_cfg=MicroduckVelStandRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-register_mjlab_task(
-    task_id="Mjlab-VelStand-Rough-MicroDuck",
-    env_cfg=make_microduck_velstand_env_cfg(rough=True),
-    play_env_cfg=make_microduck_velstand_env_cfg(play=True, rough=True),
-    rl_cfg=MicroduckVelStandRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Stand-up task — robot starts inverted (lying on back) and must stand up
-register_mjlab_task(
-    task_id="Mjlab-StandUp-Flat-MicroDuck",
-    env_cfg=make_microduck_standup_env_cfg(),
-    play_env_cfg=make_microduck_standup_env_cfg(play=True),
-    rl_cfg=MicroduckStandUpRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-register_mjlab_task(
-    task_id="Mjlab-StandUp-Rough-MicroDuck",
-    env_cfg=make_microduck_standup_env_cfg(rough=True),
-    play_env_cfg=make_microduck_standup_env_cfg(play=True, rough=True),
-    rl_cfg=MicroduckStandUpRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# SitStand task — commanded sit ↔ stand in one policy, gently, head commandable
-register_mjlab_task(
-    task_id="Mjlab-SitStand-Flat-MicroDuck",
-    env_cfg=make_microduck_sitstand_env_cfg(),
-    play_env_cfg=make_microduck_sitstand_env_cfg(play=True),
-    rl_cfg=MicroduckSitStandRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-register_mjlab_task(
-    task_id="Mjlab-SitStand-Rough-MicroDuck",
-    env_cfg=make_microduck_sitstand_env_cfg(rough=True),
-    play_env_cfg=make_microduck_sitstand_env_cfg(play=True, rough=True),
-    rl_cfg=MicroduckSitStandRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Ground-pick task — crouch, touch the ground with the mouth tip, return to stand
-register_mjlab_task(
-    task_id="Mjlab-GroundPick-Flat-MicroDuck",
-    env_cfg=make_microduck_ground_pick_env_cfg(),
-    play_env_cfg=make_microduck_ground_pick_env_cfg(play=True),
-    rl_cfg=MicroduckGroundPickRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# BallKick — kick a 70mm/15g ball forward from a standing start, one task per
-# foot (separate runs / experiments ball_kick_right and ball_kick_left).
-_ball_kick = BallKickTask()
-register(_ball_kick)
-register(BallKickTask(kick_foot="left"))
-
-register_mjlab_task(
-    task_id="Mjlab-GroundPick-Rough-MicroDuck",
-    env_cfg=make_microduck_ground_pick_env_cfg(rough=True),
-    play_env_cfg=make_microduck_ground_pick_env_cfg(play=True, rough=True),
-    rl_cfg=MicroduckGroundPickRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Roller skate velocity task (passive-wheel model; historical task id kept)
-register_mjlab_task(
-    task_id="Mjlab-Velocity-Flat-MicroDuck-Rollers",
-    env_cfg=make_microduck_velocity_rollers_env_cfg(),
-    play_env_cfg=make_microduck_velocity_rollers_env_cfg(play=True),
-    rl_cfg=MicroduckRollersRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Roller SWIZZLE task — clean classic swizzle (symmetric, feet grounded).
-register_mjlab_task(
-    task_id="Mjlab-Velocity-Swizzle-MicroDuck",
-    env_cfg=make_microduck_velocity_swizzle_env_cfg(),
-    play_env_cfg=make_microduck_velocity_swizzle_env_cfg(play=True),
-    rl_cfg=MicroduckSwizzleRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-register_mjlab_task(
-    task_id="Mjlab-RollerCrouch-Flat-MicroDuck",
-    env_cfg=make_microduck_roller_crouch_env_cfg(),
-    play_env_cfg=make_microduck_roller_crouch_env_cfg(play=True),
-    rl_cfg=MicroduckRollerCrouchRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-register_mjlab_task(
-    task_id="Mjlab-RollerSlope-Flat-MicroDuck",
-    env_cfg=make_microduck_roller_slope_env_cfg(),
-    play_env_cfg=make_microduck_roller_slope_env_cfg(play=True),
-    rl_cfg=MicroduckRollerSlopeRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Roller STANDUP — se relever sur rollers (policy dédiée, départ au sol).
-register_mjlab_task(
-    task_id="Mjlab-RollerStandUp-Flat-MicroDuck",
-    env_cfg=make_microduck_roller_standup_env_cfg(),
-    play_env_cfg=make_microduck_roller_standup_env_cfg(play=True),
-    rl_cfg=MicroduckRollerStandUpRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Spin task — rotation rapide sur place, sur rollers (slot ground-pick).
-register_mjlab_task(
-    task_id="Mjlab-Spin-Flat-MicroDuck",
-    env_cfg=make_microduck_spin_env_cfg(),
-    play_env_cfg=make_microduck_spin_env_cfg(play=True),
-    rl_cfg=MicroduckSpinRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Roulade — forward roll over the flat head top, land back on the feet.
-register_mjlab_task(
-    task_id="Mjlab-Roulade-Flat-MicroDuck",
-    env_cfg=make_microduck_roulade_env_cfg(),
-    play_env_cfg=make_microduck_roulade_env_cfg(play=True),
-    rl_cfg=MicroduckRouladeRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
-
-# Dance — stand on the spot and follow dance.py to a fixed beat (beat clock in the twist slots).
-register(DanceTask())
-
-# Backlash variants — ±1° serial gear play per servo + encoder-through-backlash
-# actuator feedback and joint obs (see tasks/backlash.py). Each family keeps its
-# base task's collision model: Velocity → robot_walk_backlash.xml,
-# VelStand → robot_allcollisions_backlash.xml, StandUp → robot_groundcontact_backlash.xml. Obs/action dims are
-# unchanged vs the base tasks.
 from mjlab_microduck.robot.microduck_constants import (
     MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG,
     MICRODUCK_BACKLASH_ROBOT_CFG,
@@ -234,36 +22,76 @@ from mjlab_microduck.robot.microduck_constants import (
     MICRODUCK_WALK_BACKLASH_ROBOT_CFG,
 )
 
-# (task_id, make_fn, make_kwargs, rl_cfg, backlash robot cfg). Task ids mirror
-# the base ids with "-Backlash" inserted. Walk-model tasks get the walk
-# backlash robot, roller tasks the wheels+backlash robot, the rest the
-# groundcontact backlash robot — same model as their base task in each case.
-_BL_GROUNDCONTACT = MICRODUCK_BACKLASH_ROBOT_CFG
-_BL_WALK = MICRODUCK_WALK_BACKLASH_ROBOT_CFG
-_BL_ROLLERS = MICRODUCK_ROLLERS_BACKLASH_ROBOT_CFG
-_BL_ALLCOLLISIONS = MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
-_BACKLASH_TASKS = (
-    ("Mjlab-Velocity-Flat-Backlash-MicroDuck", make_microduck_velocity_env_cfg, {}, MicroduckRlCfg, _BL_WALK),
-    ("Mjlab-Velocity-Rough-Backlash-MicroDuck", make_microduck_velocity_env_cfg, {"rough": True}, MicroduckRlCfg, _BL_WALK),
-    ("Mjlab-VelStand-Flat-Backlash-MicroDuck", make_microduck_velstand_env_cfg, {}, MicroduckVelStandRlCfg, _BL_ALLCOLLISIONS),
-    ("Mjlab-VelStand-Rough-Backlash-MicroDuck", make_microduck_velstand_env_cfg, {"rough": True}, MicroduckVelStandRlCfg, _BL_ALLCOLLISIONS),
-    ("Mjlab-StandUp-Flat-Backlash-MicroDuck", make_microduck_standup_env_cfg, {}, MicroduckStandUpRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-StandUp-Rough-Backlash-MicroDuck", make_microduck_standup_env_cfg, {"rough": True}, MicroduckStandUpRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-SitStand-Flat-Backlash-MicroDuck", make_microduck_sitstand_env_cfg, {}, MicroduckSitStandRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-SitStand-Rough-Backlash-MicroDuck", make_microduck_sitstand_env_cfg, {"rough": True}, MicroduckSitStandRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-GroundPick-Flat-Backlash-MicroDuck", make_microduck_ground_pick_env_cfg, {}, MicroduckGroundPickRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-GroundPick-Rough-Backlash-MicroDuck", make_microduck_ground_pick_env_cfg, {"rough": True}, MicroduckGroundPickRlCfg, _BL_GROUNDCONTACT),
-    ("Mjlab-BallKick-Flat-Backlash-MicroDuck", _ball_kick.build, {}, _ball_kick.rl_cfg(), _BL_GROUNDCONTACT),
-    ("Mjlab-Velocity-Flat-Backlash-MicroDuck-Rollers", make_microduck_velocity_rollers_env_cfg, {}, MicroduckRollersRlCfg, _BL_ROLLERS),
-    ("Mjlab-Velocity-Swizzle-Backlash-MicroDuck", make_microduck_velocity_swizzle_env_cfg, {}, MicroduckSwizzleRlCfg, _BL_ROLLERS),
-    ("Mjlab-RollerCrouch-Flat-Backlash-MicroDuck", make_microduck_roller_crouch_env_cfg, {}, MicroduckRollerCrouchRlCfg, _BL_ROLLERS),
-    ("Mjlab-RollerSlope-Flat-Backlash-MicroDuck", make_microduck_roller_slope_env_cfg, {}, MicroduckRollerSlopeRlCfg, _BL_ROLLERS),
-)
-for _task_id, _make_cfg, _kw, _rl_cfg, _robot_cfg in _BACKLASH_TASKS:
-    register_mjlab_task(
-        task_id=_task_id,
-        env_cfg=make_backlash_variant(_make_cfg(**_kw), _robot_cfg),
-        play_env_cfg=make_backlash_variant(_make_cfg(play=True, **_kw), _robot_cfg),
-        rl_cfg=_rl_cfg,
-        runner_cls=MicroduckOnPolicyRunner,
-    )
+from .ball_kick.task import BallKickTask
+from .dance.task import DanceTask
+from .ground_pick.task import GroundPickTask
+from .registry import register, register_backlash
+from .roller_crouch.task import RollerCrouchTask
+from .roller_slope.task import RollerSlopeTask
+from .roller_standup.task import RollerStandUpTask
+from .rollers.task import RollersTask
+from .roulade.task import RouladeTask
+from .sitstand.task import SitStandTask
+from .spin.task import SpinTask
+from .standup.task import StandUpTask
+from .swizzle.task import SwizzleTask
+from .velocity.task import VelocityTask
+from .velstand.task import VelStandTask
+
+# Walking.
+register(VelocityTask())
+register(VelocityTask(rough=True))
+# Walking + fall recovery + body pose control in one policy.
+register(VelStandTask())
+register(VelStandTask(rough=True))
+# Start on the ground and stand up.
+register(StandUpTask())
+register(StandUpTask(rough=True))
+# Commanded sit <-> stand, gently, head commandable.
+register(SitStandTask())
+register(SitStandTask(rough=True))
+# Crouch, touch the ground with the mouth tip, stand again.
+register(GroundPickTask())
+# Kick a ball, one task per foot.
+register(BallKickTask())
+register(BallKickTask(kick_foot="left"))
+register(GroundPickTask(rough=True))
+# Roller skates (passive-wheel model; the rollers task id is historical).
+register(RollersTask())
+register(SwizzleTask())
+register(RollerCrouchTask())
+register(RollerSlopeTask())
+register(RollerStandUpTask())
+register(SpinTask())
+# Forward roll over the head, land back on the feet.
+register(RouladeTask())
+# Follow the choreography in dance.py to a fixed beat.
+register(DanceTask())
+
+# Backlash variants: ±1° serial gear play per servo + encoder-through-backlash
+# actuator feedback and joint obs (tasks/backlash.py). Each one keeps its base
+# task's collision model, so A/B comparisons stay unconfounded. Obs/action dims
+# are unchanged.
+_WALK = MICRODUCK_WALK_BACKLASH_ROBOT_CFG
+_GROUNDCONTACT = MICRODUCK_BACKLASH_ROBOT_CFG
+_ALLCOLLISIONS = MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
+_ROLLERS = MICRODUCK_ROLLERS_BACKLASH_ROBOT_CFG
+
+for _task, _robot_cfg in (
+    (VelocityTask(), _WALK),
+    (VelocityTask(rough=True), _WALK),
+    (VelStandTask(), _ALLCOLLISIONS),
+    (VelStandTask(rough=True), _ALLCOLLISIONS),
+    (StandUpTask(), _GROUNDCONTACT),
+    (StandUpTask(rough=True), _GROUNDCONTACT),
+    (SitStandTask(), _GROUNDCONTACT),
+    (SitStandTask(rough=True), _GROUNDCONTACT),
+    (GroundPickTask(), _GROUNDCONTACT),
+    (GroundPickTask(rough=True), _GROUNDCONTACT),
+    (BallKickTask(), _GROUNDCONTACT),
+    (RollersTask(), _ROLLERS),
+    (SwizzleTask(), _ROLLERS),
+    (RollerCrouchTask(), _ROLLERS),
+    (RollerSlopeTask(), _ROLLERS),
+):
+    register_backlash(_task, _robot_cfg)

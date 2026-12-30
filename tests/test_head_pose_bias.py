@@ -137,11 +137,9 @@ def test_reset_clears_the_ema():
 
 
 def test_standup_cfg_wiring():
-    from mjlab_microduck.tasks.microduck_standup_env_cfg import (
-        make_microduck_standup_env_cfg,
-    )
+    from mjlab_microduck.tasks.standup.task import StandUpTask
 
-    cfg = make_microduck_standup_env_cfg()
+    cfg = StandUpTask().build()
     term = cfg.rewards["head_pose_bias"]
     assert term.weight == 0.0                       # discovery phase untouched
     assert term.params["gate_height_low"] is not None
@@ -155,22 +153,18 @@ def test_standup_cfg_wiring():
 
 
 def test_velocity_cfg_unchanged_no_gate():
-    from mjlab_microduck.tasks.microduck_velocity_env_cfg import (
-        make_microduck_velocity_env_cfg,
-    )
+    from mjlab_microduck.tasks.velocity.task import VelocityTask
 
-    cfg = make_microduck_velocity_env_cfg()
+    cfg = VelocityTask().build()
     assert "gate_height_low" not in cfg.rewards["head_pose_bias"].params
 
 
 def test_velstand_inherited_term_is_gated():
     # Velstand episodes survive falls — the inherited velocity-env term must not
     # charge the ground phase.
-    from mjlab_microduck.tasks.microduck_velstand_env_cfg import (
-        make_microduck_velstand_env_cfg,
-    )
+    from mjlab_microduck.tasks.velstand.task import VelStandTask
 
-    cfg = make_microduck_velstand_env_cfg()
+    cfg = VelStandTask().build()
     params = cfg.rewards["head_pose_bias"].params
     assert params.get("gate_height_low") is not None
     assert params["gate_tilt_zero_deg"] == 40.0  # REWARD_GATE_TILT_DEG

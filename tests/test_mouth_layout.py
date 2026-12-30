@@ -131,8 +131,8 @@ def test_symmetry_tables_mirror_the_65d_layout():
 def test_mouth_frozen_switch_pins_the_command_at_home():
     import subprocess, sys, os
     probe = ("import mjlab_microduck.tasks\n"
-             "from mjlab_microduck.tasks.microduck_velstand_env_cfg import make_microduck_velstand_env_cfg\n"
-             "c = make_microduck_velstand_env_cfg().commands['mouth']\n"
+             "from mjlab_microduck.tasks.velstand.task import VelStandTask\n"
+             "c = VelStandTask().build().commands['mouth']\n"
              "print('RES', c.ranges, c.zero_command_prob)\n")
     env = {**os.environ, "MICRODUCK_MOUTH_FROZEN": "1"}
     out = subprocess.run([sys.executable, "-c", probe], env=env, capture_output=True, text=True, check=True).stdout
@@ -169,10 +169,10 @@ def test_mouth_tracking_has_a_fine_component():
 
 
 def _joint_tables():
-    from mjlab_microduck.tasks import microduck_roulade_env_cfg as ro
-    from mjlab_microduck.tasks import microduck_sitstand_env_cfg as ss
-    from mjlab_microduck.tasks import microduck_standup_env_cfg as su
-    from mjlab_microduck.tasks import microduck_velstand_env_cfg as vs
+    from mjlab_microduck.tasks.roulade import settings as ro
+    from mjlab_microduck.tasks.sitstand import settings as ss
+    from mjlab_microduck.tasks.standup import settings as su
+    from mjlab_microduck.tasks.velstand import settings as vs
     return {"sitstand SITTING_TARGET_OVERRIDES": ss.SITTING_TARGET_OVERRIDES,
             "standup SITTING_JOINT_OVERRIDES": su.SITTING_JOINT_OVERRIDES,
             "velstand SIT_JOINT_OVERRIDES": vs.SIT_JOINT_OVERRIDES,
