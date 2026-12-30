@@ -17,8 +17,6 @@ put back down. The hand is the same welded mocap hand as in training.
 
 import argparse
 import math
-import os
-import sys
 import time
 
 import mujoco
@@ -26,14 +24,17 @@ import numpy as np
 import onnxruntime as ort
 import torch
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from infer_policy import (  # noqa: E402
-    BAM_MAX_CURRENT, BAM_STIFF_SOLIMP_FRICTION, BAM_STIFF_SOLREF_FRICTION, DEFAULT_POSE, TerminalInput, load_bam_model,
+from mjlab_microduck.deploy.bam_sim import (
+    BAM_MAX_CURRENT,
+    BAM_STIFF_SOLIMP_FRICTION,
+    BAM_STIFF_SOLREF_FRICTION,
+    load_bam_model,
 )
-
-from mjlab_microduck.pickup.features import FEAT_DIM, paused_target_rel  # noqa: E402
-from mjlab_microduck.pickup.hand import CARRY, LOWER, HandCfg, VirtualHand, add_hand_to_spec  # noqa: E402
-from mjlab_microduck.pickup.model import WINDOW, PauseStateMachine, StateMachineCfg  # noqa: E402
+from mjlab_microduck.deploy.constants import DEFAULT_POSE
+from mjlab_microduck.deploy.keyboard import TerminalInput
+from mjlab_microduck.pickup.features import FEAT_DIM, paused_target_rel
+from mjlab_microduck.pickup.hand import CARRY, LOWER, HandCfg, VirtualHand, add_hand_to_spec
+from mjlab_microduck.pickup.model import WINDOW, PauseStateMachine, StateMachineCfg
 
 SCENE = "src/mjlab_microduck/robot/microduck/scene_allcollisions.xml"
 POLICY = "logs/bench_onnx/velstand_fhathosb_3750.onnx"

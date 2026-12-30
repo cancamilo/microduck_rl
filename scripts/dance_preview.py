@@ -16,7 +16,9 @@ import time
 import mujoco
 import mujoco.viewer
 import numpy as np
-from infer_policy import (
+
+from mjlab_microduck import dance, layout
+from mjlab_microduck.deploy.bam_sim import (
     BAM_DELAY_MAX_LAG,
     BAM_DELAY_MIN_LAG,
     BAM_KP_FW,
@@ -25,8 +27,6 @@ from infer_policy import (
     load_bam_model,
     load_mujoco_with_bam,
 )
-
-from mjlab_microduck import dance, layout
 
 # Full collisions, so a fallen duck lands on the floor instead of sinking into it.
 SCENE = "src/mjlab_microduck/robot/microduck/scene_allcollisions.xml"

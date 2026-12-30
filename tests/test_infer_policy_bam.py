@@ -1,9 +1,10 @@
-"""infer_policy.py drives the CPU MuJoCo rehearsal with the SAME BAM M6 actuator
-the policies are trained against in warp (bam.mujoco.MujocoController on a
-motor-converted model). These tests lock the two halves together:
+"""infer_policy.py (mjlab_microduck.deploy) drives the CPU MuJoCo rehearsal with the
+SAME BAM M6 actuator the policies are trained against in warp
+(bam.mujoco.MujocoController on a motor-converted model). These tests lock the two
+halves together:
 
-* the script's hardcoded BAM constants mirror ``_BAM_ACTUATOR_KWARGS`` in
-  microduck_constants (not imported there to keep the script torch/warp-free);
+* the rehearsal's hardcoded BAM constants mirror ``_BAM_ACTUATOR_KWARGS`` in
+  microduck_constants (not imported there to keep the rehearsal torch/warp-free);
 * the motor conversion matches what ``bam.mjlab.BamActuator.edit_spec`` does
   (torque motors, voltage-bounded forcerange, armature, zeroed XML friction,
   stiff friction constraint) and a step loop runs with a live friction budget;
@@ -12,27 +13,29 @@ motor-converted model). These tests lock the two halves together:
   current limit) and the others the plastic-gear ``xl330`` one.
 """
 
-import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import mujoco
 import numpy as np
 import pytest
 
+from mjlab_microduck.deploy import bam_sim as ip
+from mjlab_microduck.deploy.constants import DEFAULT_POSE_BY_NAME, MICRODUCK_XML
+
 REPO = Path(__file__).resolve().parents[1]
 
 
-@pytest.fixture(scope="module")
-def ip():
-    spec = importlib.util.spec_from_file_location(
-        "infer_policy", REPO / "scripts" / "infer_policy.py"
-    )
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+def test_the_rehearsal_loads_without_torch_or_mjlab():
+    """A subprocess: this test run may already hold torch and mjlab."""
+    code = ("import sys, mjlab_microduck.deploy.app; "
+            "print([m for m in ('torch', 'mjlab', 'warp') if m in sys.modules])")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"
 
 
-def test_cpu_bam_constants_mirror_training_cfg(ip):
+def test_cpu_bam_constants_mirror_training_cfg():
     from bam.mjlab import BamActuator
     from mjlab_microduck.robot.microduck_constants import (
         _BAM_ACTUATOR_KWARGS as k,
@@ -56,16 +59,16 @@ def test_cpu_bam_constants_mirror_training_cfg(ip):
 
 
 @pytest.fixture(scope="module")
-def bam_sim(ip):
+def bam_sim():
     bam_model = ip.load_bam_model(ip.BAM_KP_FW, 7.4, ip.BAM_MAX_CURRENT)
     model, data, ctrl, names = ip.load_mujoco_with_bam(
-        str(REPO / ip.MICRODUCK_XML), bam_model, 0.005, 0.1, ip.BAM_VIN_MIN
+        str(REPO / MICRODUCK_XML), bam_model, 0.005, 0.1, ip.BAM_VIN_MIN
     )
-    return ip, bam_model, model, data, ctrl, names
+    return bam_model, model, data, ctrl, names
 
 
 def test_actuators_converted_like_warp(bam_sim):
-    ip, bam_model, model, data, ctrl, names = bam_sim
+    bam_model, model, data, ctrl, names = bam_sim
     m = ctrl.model  # per-joint parameter arrays, in actuator order
     kt, R = np.asarray(m.kt.value), np.asarray(m.R.value)
     assert len(names) == 15 and model.nu == 15  # mouth included since 2026-12
@@ -90,7 +93,7 @@ def test_metal_gear_joints_get_their_own_servo_model(bam_sim):
     from bam.model import load_model
     from mjlab_microduck.bam_servos import NO_CURRENT_LIMIT
 
-    ip, bam_model, model, data, ctrl, names = bam_sim
+    bam_model, model, data, ctrl, names = bam_sim
     m = ctrl.model
     joints = [
         mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j)
@@ -122,14 +125,14 @@ def test_metal_gear_joints_get_their_own_servo_model(bam_sim):
 
 
 def test_bam_step_loop_runs_with_live_friction(bam_sim):
-    ip, bam_model, model, data, ctrl, names = bam_sim
+    bam_model, model, data, ctrl, names = bam_sim
     fj = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")
     qa = model.jnt_qposadr[fj]
     mujoco.mj_resetData(model, data)
     data.qpos[qa + 2] = 0.125
     data.qpos[qa + 3 : qa + 7] = [1, 0, 0, 0]
     jq = model.jnt_qposadr[model.actuator_trnid[:, 0]]
-    home = np.array([ip.DEFAULT_POSE_BY_NAME[n] for n in names])
+    home = np.array([DEFAULT_POSE_BY_NAME[n] for n in names])
     data.qpos[jq] = home
     ctrl.reset(data.qpos)
     ctrl.q_target[:] = home
@@ -145,7 +148,7 @@ def test_bam_step_loop_runs_with_live_friction(bam_sim):
     assert np.allclose(model.dof_damping[dofs], ctrl.model.friction_viscous.value)
 
 
-def test_bam_command_delay_matches_training_lag(ip):
+def test_bam_command_delay_matches_training_lag():
     """Each physics step the controller gets the command from 3-6 steps earlier."""
     class Ctrl:
         q_target = np.zeros(1)
@@ -161,7 +164,7 @@ def test_bam_command_delay_matches_training_lag(ip):
     assert set(lags) == set(range(ip.BAM_DELAY_MIN_LAG, ip.BAM_DELAY_MAX_LAG + 1))
 
 
-def test_metal_gears_on_exactly_the_five_production_joints(ip, bam_sim):
+def test_metal_gears_on_exactly_the_five_production_joints(bam_sim):
     from mjlab_microduck import bam_servos
     *_, names = bam_sim
     motors = dict(zip(names, bam_servos.joint_motor_names(
@@ -172,10 +175,10 @@ def test_metal_gears_on_exactly_the_five_production_joints(ip, bam_sim):
     assert all(m == "xl330" for j, m in motors.items() if j not in metal)
 
 
-def test_plastic_gears_flag_uses_xl330_everywhere(ip):
+def test_plastic_gears_flag_uses_xl330_everywhere():
     bam_model = ip.load_bam_model(ip.BAM_KP_FW, 7.4, ip.BAM_MAX_CURRENT)
     _, _, ctrl, names = ip.load_mujoco_with_bam(
-        str(REPO / ip.MICRODUCK_XML), bam_model, 0.005, 0.1, ip.BAM_VIN_MIN,
+        str(REPO / MICRODUCK_XML), bam_model, 0.005, 0.1, ip.BAM_VIN_MIN,
         per_joint_motors=(),
     )
     assert len(names) == 15
