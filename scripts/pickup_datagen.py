@@ -31,7 +31,7 @@ from mjlab_microduck.pickup.hand import VirtualHand, HandCfg, add_hand_to_spec
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
 from mjlab_microduck.tasks import mdp as m
 from mjlab_microduck.tasks.backlash import make_backlash_variant
-from mjlab_microduck.tasks.microduck_velstand_env_cfg import make_microduck_velstand_env_cfg
+from mjlab_microduck.tasks.velstand.task import VelStandTask
 
 PROD_POLICY = "logs/bench_onnx/velstand_fhathosb_3750.onnx"
 
@@ -66,7 +66,7 @@ class OnnxMLP(torch.nn.Module):
 
 
 def build_env(num_envs, device, seed, keep_held_tilted=False):
-    cfg = make_microduck_velstand_env_cfg(play=False, rough=True)
+    cfg = VelStandTask(rough=True).build()
     cfg = make_backlash_variant(cfg, MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG)
     cfg.scene.num_envs = num_envs
     cfg.seed = seed

@@ -21,12 +21,22 @@ from mjlab_microduck.framework import patches
 from mjlab_microduck.mdp.events import spawn_states
 from mjlab_microduck.mdp.rewards import recovery
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks import microduck_velstand_env_cfg as vs
-from mjlab_microduck.tasks.microduck_velocity_env_cfg import (
-    make_microduck_velocity_env_cfg,
-)
+from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV
+from mjlab_microduck.tasks.velocity.task import VelocityTask
+from mjlab_microduck.tasks.velstand.settings import VelStandSettings
+from mjlab_microduck.tasks.velstand.task import VelStandTask
 
 PROTECTION_COSTS = ("servo_impact", "head_impact", "trunk_impact", "servo_acc_spike", "servo_stall")
+S = VelStandSettings()
+
+
+def _env_cfg(play=False, rough=False):
+    return VelStandTask(rough=rough).build(play)
+
+
+def _bc_cfg():
+    return VelStandTask().rl_cfg().algorithm.bc_cfg
+
 
 
 def _geom_names(model):
@@ -67,13 +77,13 @@ def test_backlash_twin_has_15_backlash_joints():
 # ── Cfg ──────────────────────────────────────────────────────────────────────
 
 def test_env_builds_train_and_play():
-    assert vs.make_microduck_velstand_env_cfg() is not None
-    assert vs.make_microduck_velstand_env_cfg(play=True) is not None
-    assert vs.make_microduck_velstand_env_cfg(rough=True) is not None
+    assert _env_cfg() is not None
+    assert _env_cfg(play=True) is not None
+    assert _env_cfg(rough=True) is not None
 
 
 def test_uses_allcollisions_robot_and_servo_sensor():
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     assert cfg.scene.entities["robot"].spec_fn is get_allcollisions_spec
     names = {s.name for s in cfg.scene.sensors}
     assert {"servo_ground_contact", "head_ground_contact", "trunk_ground_contact"} <= names
@@ -95,7 +105,7 @@ def test_backlash_variant_mirrors_base_model():
 
 
 def test_penalty_weight_signs():
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     # mjlab-style costs return >= 0 → negative weight
     for name in PROTECTION_COSTS:
         assert cfg.rewards[name].weight < 0, name
@@ -115,18 +125,18 @@ def test_penalty_weight_signs():
 def test_impact_thresholds_spare_quasi_static_pushoff():
     # Body weight ≈ 0.74 kg × 9.81 ≈ 7.3 N: pushing off the head/trunk to get up
     # must stay free; only impact spikes are billed (2026-07 lesson).
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     assert cfg.rewards["head_impact"].params["threshold"] >= 2 * 7.3
     assert cfg.rewards["trunk_impact"].params["threshold"] >= 2 * 7.3
 
 
 def test_warm_start_collapses_inherited_curricula_only():
-    if not vs.WARM_START:
+    if not S.warm_start:
         pytest.skip("warm start disabled")
-    base = make_microduck_velocity_env_cfg()
-    cfg = vs.make_microduck_velstand_env_cfg()
-    # body_pose_range is REPLACED by velstand's own body-control ramp (ENABLE_BODY_CONTROL)
-    replaced = {"body_pose_range"} if vs.ENABLE_BODY_CONTROL else set()
+    base = VelocityTask().build()
+    cfg = _env_cfg()
+    # body_pose_range is REPLACED by velstand's own body-control ramp (settings.body_control)
+    replaced = {"body_pose_range"} if S.body_control else set()
     for name, term in base.curriculum.items():
         if name in replaced:
             continue
@@ -142,27 +152,27 @@ def test_warm_start_collapses_inherited_curricula_only():
         stages = next(v for k, v in cfg.curriculum[name].params.items() if k.endswith("_stages"))
         assert len(stages) > 1, name
     # play cfg keeps the velocity curricula untouched (they don't run in play anyway)
-    play = vs.make_microduck_velstand_env_cfg(play=True)
+    play = _env_cfg(play=True)
     assert len(play.curriculum["action_rate_weight"].params["weight_stages"]) > 1
 
 
 def test_phase_order():
     # fell_over off → tax-free window → economics → protection full; prone spawns after econ
-    assert vs.FELL_OVER_DISABLE_ITER < vs.RECOVERY_ECON_KICKIN_ITER < vs.PROTECT_FULL_ITER
-    prone_start = next(s["step"] for s in vs.PRONE_RAMP_STAGES if s["params"]["prone_prob"] > 0)
-    assert prone_start >= vs.RECOVERY_ECON_KICKIN_ITER * vs.NUM_STEPS_PER_ENV
+    assert S.fell_over_disable_iter < S.recovery_econ_kickin_iter < S.protect_full_iter
+    prone_start = next(s["step"] for s in S.prone_ramp_stages if s["params"]["prone_prob"] > 0)
+    assert prone_start >= S.recovery_econ_kickin_iter * NUM_STEPS_PER_ENV
     # topple ramp only grows once fell_over is off
-    assert vs.TOPPLE_PUSH_STAGES[1]["step"] == vs.FELL_OVER_DISABLE_ITER * vs.NUM_STEPS_PER_ENV
-    assert vs.TOPPLE_PUSH_STAGES[-1]["velocity_range"]["x"][1] >= 1.0  # ≥ the Δv that topples in the CPU baseline
+    assert S.topple_push_stages[1]["step"] == S.fell_over_disable_iter * NUM_STEPS_PER_ENV
+    assert S.topple_push_stages[-1]["velocity_range"]["x"][1] >= 1.0  # ≥ the Δv that topples in the CPU baseline
 
 
 def test_topple_push_event_and_play_range():
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     ev = cfg.events["topple_push"]
     assert ev.mode == "interval"
-    assert ev.params["velocity_range"] == vs.TOPPLE_PUSH_STAGES[0]["velocity_range"]
-    play = vs.make_microduck_velstand_env_cfg(play=True)
-    assert play.events["topple_push"].params["velocity_range"] == vs.TOPPLE_PUSH_STAGES[-1]["velocity_range"]
+    assert ev.params["velocity_range"] == S.topple_push_stages[0]["velocity_range"]
+    play = _env_cfg(play=True)
+    assert play.events["topple_push"].params["velocity_range"] == S.topple_push_stages[-1]["velocity_range"]
     assert "topple_push_range" not in play.curriculum
 
 
@@ -252,22 +262,22 @@ def test_warm_start_patch_resets_counters(monkeypatch):
 # ── Run-1 fixes: fallen-scaled smoothness + side spawns ──────────────────────
 
 def test_smoothness_costs_are_fallen_scaled():
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     for name in ("action_rate_l2", "joint_torque_rate_l2"):
         term = cfg.rewards[name]
         assert term.func.__name__.endswith("_fallen_scaled"), name
         assert term.weight < 0
         assert 0.0 < term.params["fallen_scale"] < 1.0
-        assert term.params["gate_tilt_above_deg"] == vs.REWARD_GATE_TILT_DEG
+        assert term.params["gate_tilt_above_deg"] == S.reward_gate_tilt_deg
     # the walk's full action_rate weight is still what the loaded policy was trained with
     assert cfg.rewards["action_rate_l2"].weight == -1.0
 
 
 def test_prone_init_has_side_spawns():
-    cfg = vs.make_microduck_velstand_env_cfg()
-    assert cfg.events["random_prone_init"].params["side_prob"] == vs.PRONE_SIDE_PROB > 0
-    for st in vs.PRONE_RAMP_STAGES:
-        assert st["params"]["side_prob"] == vs.PRONE_SIDE_PROB
+    cfg = _env_cfg()
+    assert cfg.events["random_prone_init"].params["side_prob"] == S.prone_side_prob > 0
+    for st in S.prone_ramp_stages:
+        assert st["params"]["side_prob"] == S.prone_side_prob
 
 
 class _SimData:
@@ -339,20 +349,20 @@ def test_fallen_scaled_action_rate(monkeypatch):
 def test_runner_cfg_uses_expert_bc():
     from rsl_rl.utils import resolve_callable
     from mjlab_microduck.tasks import distill
-    alg = vs.MicroduckVelStandRlCfg.algorithm
+    alg = VelStandTask().rl_cfg().algorithm
     assert resolve_callable(alg.class_name) is distill.PpoWithExpertBc
-    if vs.ENABLE_EXPERT_BC:
+    if S.expert_bc:
         assert alg.bc_cfg["coef"] > 0
-        assert alg.bc_cfg["gate_tilt_deg"] <= vs.REWARD_GATE_TILT_DEG
+        assert alg.bc_cfg["gate_tilt_deg"] <= S.reward_gate_tilt_deg
         assert tuple(alg.bc_cfg["gravity_slice"]) == layout.OBS["gravity"] == (3, 6)
         assert tuple(alg.bc_cfg["twist_slice"]) == layout.OBS["twist"] == (51, 54)
         assert alg.bc_cfg["exclude_mouth"] is True
-        if vs.ENABLE_BASELINE_STAND_TEACHER:
+        if S.baseline_stand_teacher:
             # 2026-12: the baseline velstand teaches the get-up (alpha_stand is weaker on the new model)
             assert alg.bc_cfg["wandb_run_path"].endswith("j3tf601c") and alg.bc_cfg["hf_checkpoint"] is None
         else:
             assert alg.bc_cfg["wandb_run_path"].endswith("69u48n8l")  # alpha_stand.onnx's run
-        assert alg.bc_cfg["max_teacher_head_yaw"] == vs.TEACHER_MAX_HEAD_YAW
+        assert alg.bc_cfg["max_teacher_head_yaw"] == S.teacher_max_head_yaw
 
 
 def test_fallen_mask_from_obs():
@@ -385,14 +395,14 @@ def test_load_expert_is_frozen_copy():
 def test_reference_recipe_constants():
     """This cfg IS the recipe of the published reference (6op8a8u8@5999, commit d3edc1f).
     Runs 5-6 changed these and were rolled back (see cfg docstring). Change deliberately."""
-    assert vs.EXPERT_BC_COEF == 1.0 and vs.FALLEN_SMOOTHNESS_SCALE == 0.1
-    assert vs.SERVO_STALL_WEIGHT == -0.05 and vs.GENTLE_RISE_WEIGHT == 0.005
-    p = vs.make_microduck_velstand_env_cfg().events["random_prone_init"].params
+    assert S.expert_bc_coef == 1.0 and S.fallen_smoothness_scale == 0.1
+    assert S.servo_stall_weight == -0.05 and S.gentle_rise_weight == 0.005
+    p = _env_cfg().events["random_prone_init"].params
     # post-fall-like spawns were OFF in the reference recipe; the 2026-10 stand-up coverage turns them
     # back on together with the head-masked teacher (runs 5/6 failed on the teacher label, not the spawns)
-    # 2026-12 (VS-4): random-joint spawns alone (ENABLE_RANDOM_JOINT_SPAWNS), no teacher change
-    want = (vs.WIDE_JOINT_RANDOM_PROB if vs.ENABLE_WIDE_SPAWNS
-            else vs.RANDOM_JOINT_SPAWN_PROB if vs.ENABLE_RANDOM_JOINT_SPAWNS else 0.0)
+    # 2026-12 (VS-4): random-joint spawns alone (random_joint_spawn_range_frac), no teacher change
+    want = (S.wide_joint_random_prob if S.wide_spawns
+            else S.random_joint_spawn_prob if S.random_joint_spawn_range_frac is not None else 0.0)
     assert p.get("joint_random_prob", 0.0) == want
 
 
@@ -448,24 +458,24 @@ def test_body_frame_masks():
 
 
 def test_body_control_wired():
-    if not vs.ENABLE_BODY_CONTROL:
+    if not S.body_control:
         return
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     cmds = list(cfg.commands)
     assert cmds.index("twist") < cmds.index("body_pose")  # gate reads the twist term computed this step
     b = cfg.commands["body_pose"]
-    assert type(b).__name__ == "StandingGatedPoseCommandCfg" and b.zero_command_prob == vs.BODY_ZERO_CMD_PROB
-    assert len(b.ranges) == 6 and b.axis_zero_prob[2] == vs.BODY_Z_ZERO_PROB
+    assert type(b).__name__ == "StandingGatedPoseCommandCfg" and b.zero_command_prob == S.body_zero_cmd_prob
+    assert len(b.ranges) == 6 and b.axis_zero_prob[2] == S.body_z_zero_prob
     # final stage covers the full range; x/y/yaw stay inside alpha_stand's normalizer comfort zone
     final = cfg.curriculum["body_pose_range"].params["range_stages"][-1]["ranges"]
-    assert final[3][1] == pytest.approx(vs.BODY_CMD_MAX_ANGLE) and final[2] == pytest.approx(vs.BODY_CMD_Z_RANGE)
+    assert final[3][1] == pytest.approx(S.body_cmd_max_angle) and final[2] == pytest.approx(S.body_cmd_z_range)
     assert abs(final[0][1]) <= 0.005 and abs(final[5][1]) <= 0.05
     r = cfg.rewards["body_pose_tracking"]
     assert r.weight > 0 and r.params["standing_gate_command_name"] == "twist"
-    assert r.params["axis_weights"] == (0.0, 0.0, 1.0, 1.0, 1.0, 0.0) and r.params["nominal_height"] == vs.BODY_NOMINAL_Z
+    assert r.params["axis_weights"] == (0.0, 0.0, 1.0, 1.0, 1.0, 0.0) and r.params["nominal_height"] == S.body_nominal_z
     assert cfg.rewards["upright"].func.__name__ == "upright_body_cmd_relative" and cfg.rewards["upright"].weight == 2.0
     assert cfg.rewards["pose"].func.__name__ == "variable_posture_body_relaxed"
-    bc = vs.MicroduckVelStandRlCfg.algorithm.bc_cfg
+    bc = _bc_cfg()
     assert tuple(bc["body_slice"]) == layout.OBS["body_pose"] == (58, 64) and tuple(bc["body_no_teacher_axes"]) == (2,)
 
 
@@ -479,34 +489,35 @@ def test_turn_in_place_mask():
 
 
 def test_yaw_fix_wired():
-    if not vs.ENABLE_YAW_FIX:
+    if not S.yaw_fix:
         return
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     # stock term untouched (its far-error gradient is what run sape62zb lost), fine term added
-    base = make_microduck_velocity_env_cfg()
+    base = VelocityTask().build()
     assert cfg.rewards["track_angular_velocity"].func is base.rewards["track_angular_velocity"].func
     assert cfg.rewards["track_angular_velocity"].params["std"] == base.rewards["track_angular_velocity"].params["std"]
     f = cfg.rewards["track_yaw_fine"]
     assert f.func.__name__ == "track_yaw_rate_fine" and f.weight > 0 and f.params["std"] < base.rewards["track_angular_velocity"].params["std"]
     tw = cfg.commands["twist"]
-    assert tw.turn_in_place_min_frac == vs.TURN_IN_PLACE_MIN_FRAC and tw.rel_turn_in_place_envs == vs.TURN_IN_PLACE_FRACTION_VELSTAND
-    assert vs.MicroduckVelStandRlCfg.algorithm.bc_cfg["unanchor_turn_in_place"] is True
+    assert tw.turn_in_place_min_frac == S.yaw_fix_turn_in_place_min_frac
+    assert tw.rel_turn_in_place_envs == S.yaw_fix_turn_in_place_fraction
+    assert _bc_cfg()["unanchor_turn_in_place"] is True
 
 
 # ── 2026-10 stand-up coverage: wide spawns + head-masked teacher ─────────────
 
 def test_wide_spawns_wired():
-    p = vs.make_microduck_velstand_env_cfg().events["random_prone_init"].params
-    if not vs.ENABLE_WIDE_SPAWNS:
+    p = _env_cfg().events["random_prone_init"].params
+    if not S.wide_spawns:
         assert p.get("so3_prob", 0.0) == 0.0 and p.get("sit_prob", 0.0) == 0.0
         return
-    assert p["so3_prob"] == vs.WIDE_SO3_PROB and p["sit_prob"] == vs.WIDE_SIT_PROB
-    assert p["sit_params"]["sitting_joint_overrides"] == vs.SIT_JOINT_OVERRIDES
+    assert p["so3_prob"] == S.wide_so3_prob and p["sit_prob"] == S.wide_sit_prob
+    assert p["sit_params"]["sitting_joint_overrides"] == S.sit_joint_overrides
     # the curriculum stages must not overwrite the coverage params (shallow merge)
-    for st in vs.PRONE_RAMP_STAGES:
+    for st in S.prone_ramp_stages:
         assert not {"joint_random_prob", "so3_prob", "sit_prob"} & set(st["params"])
     # total spawn slice stays bounded so walking keeps the majority of resets
-    final = vs.PRONE_RAMP_STAGES[-1]["params"]
+    final = S.prone_ramp_stages[-1]["params"]
     assert final["prone_prob"] + final["crouch_prob"] + p["sit_prob"] <= 0.75
 
 
@@ -546,10 +557,10 @@ def test_expert_input_masks_only_selected_rows():
     from mjlab_microduck.tasks.distill import expert_input
     obs = torch.ones(3, layout.OBS_LEN)
     tw = layout.OBS["twist"]
-    out = expert_input(obs, tw, mask_cols=vs.TEACHER_MASK_COLS, mask_rows=torch.tensor([True, False, True]))
+    out = expert_input(obs, tw, mask_cols=S.teacher_mask_cols, mask_rows=torch.tensor([True, False, True]))
     assert (out[:, tw[0]:tw[1]] == 0).all()                 # twist always zeroed for the stand expert
-    assert (out[0, list(vs.TEACHER_MASK_COLS)] == 0).all() and (out[1, list(vs.TEACHER_MASK_COLS)] == 1).all()
-    others = [c for c in range(layout.OBS_LEN) if c not in vs.TEACHER_MASK_COLS and not tw[0] <= c < tw[1]]
+    assert (out[0, list(S.teacher_mask_cols)] == 0).all() and (out[1, list(S.teacher_mask_cols)] == 1).all()
+    others = [c for c in range(layout.OBS_LEN) if c not in S.teacher_mask_cols and not tw[0] <= c < tw[1]]
     assert (out[:, others] == 1).all()                      # ang_vel, gravity, head/body cmds kept
     assert (obs == 1).all()                                 # input untouched
 
@@ -557,17 +568,17 @@ def test_expert_input_masks_only_selected_rows():
 def test_teacher_mask_cols_are_the_joint_blocks():
     """ang_vel 0:3, gravity 3:6, joint_pos 6:21, joint_vel 21:36, last action 36:51 (15 joints incl. the
     mouth) — mask = all joint state."""
-    assert vs.TEACHER_MASK_COLS == tuple(range(6, 51)) == tuple(range(*layout.JOINT_BLOCKS))
-    cfg = vs.make_microduck_velstand_env_cfg()
+    assert S.teacher_mask_cols == tuple(range(6, 51)) == tuple(range(*layout.JOINT_BLOCKS))
+    cfg = _env_cfg()
     assert list(cfg.observations["actor"].terms)[:5] == ["base_ang_vel", "projected_gravity", "joint_pos", "joint_vel", "actions"]
 
 
 def test_joint_masked_teacher_wired():
-    bc = vs.MicroduckVelStandRlCfg.algorithm.bc_cfg
-    if vs.ENABLE_JOINT_MASKED_TEACHER:
-        assert tuple(bc["expert_mask_cols"]) == vs.TEACHER_MASK_COLS
+    bc = _bc_cfg()
+    if S.joint_masked_teacher:
+        assert tuple(bc["expert_mask_cols"]) == S.teacher_mask_cols
         # masking from the 35° BC gate broke the end of the rise (emulated) — keep it well above
-        assert bc["expert_mask_tilt_deg"] == vs.TEACHER_MASK_TILT_DEG >= 70.0 > bc["gate_tilt_deg"]
+        assert bc["expert_mask_tilt_deg"] == S.teacher_mask_tilt_deg >= 70.0 > bc["gate_tilt_deg"]
     else:
         assert not bc.get("expert_mask_cols")
     assert bc["coef"] == 1.0 and bc["anchor_coef"] == 1.0  # teacher strengths unchanged
@@ -575,7 +586,7 @@ def test_joint_masked_teacher_wired():
 
 def test_remap_anchor_yaw_table_lookup():
     from mjlab_microduck.tasks.distill import remap_anchor_yaw
-    t = vs.ANCHOR_YAW_REMAP
+    t = S.anchor_yaw_remap_table
     obs = torch.zeros(6, 61)
     obs[:, 48:51] = torch.tensor([[0.0, 0.0, 0.0], [0.0, 0.0, 0.3], [0.0, 0.0, -1.0], [0.2, 0.0, 0.6], [0.15, 0.0, 0.6], [0.3, 0.0, 0.0]])
     obs[:, 0] = 7.0
@@ -592,17 +603,18 @@ def test_remap_anchor_yaw_table_lookup():
 
 
 def test_anchor_yaw_remap_wired():
-    bc = vs.MicroduckVelStandRlCfg.algorithm.bc_cfg
-    if not vs.ENABLE_ANCHOR_YAW_REMAP:
+    bc = _bc_cfg()
+    if not S.anchor_yaw_remap:
         assert not bc.get("anchor_yaw_remap")
         return
-    assert bc["anchor_yaw_remap"] is vs.ANCHOR_YAW_REMAP and not bc.get("unanchor_turn_in_place")
-    t = vs.ANCHOR_YAW_REMAP
+    assert bc["anchor_yaw_remap"] is S.anchor_yaw_remap_table and not bc.get("unanchor_turn_in_place")
+    t = S.anchor_yaw_remap_table
     for key in ("pos", "neg"):
         assert len(t[key]) == len(t["lin"]) and all(len(r) == len(t["targets"]) for r in t[key])
         assert all(list(r) == sorted(r) and r[0] > 0 for r in t[key])            # monotone, never maps a turn to 0
-    cfg = vs.make_microduck_velstand_env_cfg()
-    assert cfg.rewards["track_yaw_fine"].weight > 0 and cfg.commands["twist"].turn_in_place_min_frac == vs.YAW_REMAP_TURN_IN_PLACE_MIN_FRAC
+    cfg = _env_cfg()
+    assert cfg.rewards["track_yaw_fine"].weight > 0
+    assert cfg.commands["twist"].turn_in_place_min_frac == S.yaw_remap_turn_in_place_min_frac
 
 
 
@@ -617,14 +629,14 @@ def test_bc_leaves_head_yaw_beyond_the_teachers_to_ppo():
 
 
 def test_random_joint_spawns_wired():
-    cfg = vs.make_microduck_velstand_env_cfg()
+    cfg = _env_cfg()
     p = cfg.events["random_prone_init"].params
-    if vs.ENABLE_RANDOM_JOINT_SPAWNS and not vs.ENABLE_WIDE_SPAWNS:
-        assert p["joint_random_prob"] == vs.RANDOM_JOINT_SPAWN_PROB > 0
-        assert p["joint_range_frac"] == vs.RANDOM_JOINT_SPAWN_RANGE_FRAC
+    if S.random_joint_spawn_range_frac is not None and not S.wide_spawns:
+        assert p["joint_random_prob"] == S.random_joint_spawn_prob > 0
+        assert p["joint_range_frac"] == S.random_joint_spawn_range_frac
         assert "so3_prob" not in p and "sit_prob" not in p   # only the random-joint piece
 
 
 def test_sit_joint_overrides_name_the_legs():
-    names = {layout.JOINT_NAMES[i] for i in vs.SIT_JOINT_OVERRIDES}
+    names = {layout.JOINT_NAMES[i] for i in S.sit_joint_overrides}
     assert names == {f"{s}_{j}" for s in ("left", "right") for j in ("hip_roll", "hip_pitch", "knee", "ankle")}
