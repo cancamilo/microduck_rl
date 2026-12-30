@@ -30,13 +30,10 @@ from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG, _env_origin_z
 from mjlab_microduck.mdp.curriculums.commands import (
     pose_command_range_curriculum,
     standing_envs_curriculum,
-    velocity_command_ranges_curriculum,
-    velocity_tracking_std_curriculum,
 )
 from mjlab_microduck.mdp.curriculums.events import (
     com_range_curriculum,
     event_param_curriculum,
-    face_down_prob_curriculum,
     push_curriculum,
     wheel_friction_curriculum,
 )
@@ -53,11 +50,9 @@ from mjlab_microduck.mdp.events.domain_randomization import (
     randomize_com,
     randomize_delayed_actuator_gains,
     randomize_dof_field_scaled,
-    randomize_imu_orientation,
-    randomize_mass_and_inertia,
 )
 from mjlab_microduck.mdp.events.mouth_payload import apply_mouth_payload_force, sample_mouth_payload
-from mjlab_microduck.mdp.events.resets import reset_action_history, reset_rolling_entry, reset_with_forward_velocity
+from mjlab_microduck.mdp.events.resets import reset_action_history, reset_rolling_entry
 from mjlab_microduck.mdp.events.roulade import reset_roulade_state
 from mjlab_microduck.mdp.events.spawn_states import (
     _CROUCH_ANCHOR_BY_NAME,
@@ -66,7 +61,6 @@ from mjlab_microduck.mdp.events.spawn_states import (
     randomize_base_orientation,
     randomize_neck_start,
     randomize_servo_joints_uniform,
-    set_face_down_orientation,
     set_random_crouch_state,
     set_random_ground_state,
     set_random_prone_orientation,
@@ -92,7 +86,7 @@ from mjlab_microduck.mdp.observations.backlash import (
     joint_vel_rel_backlash,
 )
 from mjlab_microduck.mdp.observations.ball import ball_pos_in_base, ball_vel_in_base
-from mjlab_microduck.mdp.observations.command import standing_phase, zero_command_padding
+from mjlab_microduck.mdp.observations.command import zero_command_padding
 from mjlab_microduck.mdp.observations.contact import (
     _finite,
     foot_air_time_safe,
@@ -108,14 +102,8 @@ from mjlab_microduck.mdp.observations.imu import (
 )
 from mjlab_microduck.mdp.rewards.ball_kick import (
     _ball_kick_dir,
-    _kick_pose_error,
     ball_forward_velocity,
     ball_speed_overshoot_penalty,
-    com_over_support_foot,
-    kick_engagement,
-    kick_pose_target,
-    kick_pose_track,
-    kick_pose_track_l1,
     single_foot_grounded_reward,
 )
 from mjlab_microduck.mdp.rewards.command_tracking import (
@@ -127,9 +115,7 @@ from mjlab_microduck.mdp.rewards.command_tracking import (
 from mjlab_microduck.mdp.rewards.dance import _dance_pose_error, dance_pose_l1, dance_pose_track
 from mjlab_microduck.mdp.rewards.ground_pick import (
     _gp_phase,
-    ground_pick_return_pose,
     ground_pick_return_pose_phased,
-    ground_pick_return_upright,
     ground_pick_return_upright_phased,
     mouth_ground_proximity,
     mouth_ground_proximity_phased,
@@ -139,36 +125,17 @@ from mjlab_microduck.mdp.rewards.ground_pick import (
     phase_rise_gate,
 )
 from mjlab_microduck.mdp.rewards.locomotion import (
-    adaptive_pose_weight,
-    air_time_adaptive,
     body_impact_cost,
-    feet_distance_penalty,
     feet_grounded_reward,
-    foot_step_penalty_when_standing,
     heading_hold_reward,
     heading_tracking_reward,
-    joint_vel_l2_when_standing,
-    no_stepping_penalty,
-    stillness_at_zero_command,
     track_yaw_rate_fine,
     upright_body_cmd_relative,
     variable_posture_body_relaxed,
 )
 from mjlab_microduck.mdp.rewards.poses import (
-    _multistage_target_height,
-    _multistage_target_pose,
     _phase_pose_error,
-    interpolated_height_l1_penalty,
-    interpolated_height_target,
-    interpolated_pose_l1_penalty,
-    interpolated_pose_target_match,
-    multistage_height_l1_penalty,
-    multistage_height_target,
-    multistage_pose_l1_penalty,
-    multistage_pose_target_match,
-    phase_height_track,
     phase_pose_blend,
-    phase_pose_match,
     phase_pose_track,
     phase_pose_track_l1,
     pose_l1_penalty,
@@ -183,11 +150,7 @@ from mjlab_microduck.mdp.rewards.posture import (
     height_l1_penalty,
     height_target_gaussian,
     is_alive,
-    seated_stillness,
-    sit_grounded,
-    sit_stability,
     standing_composite_score,
-    standing_success_bonus,
     trunk_downward_velocity_penalty,
     trunk_upward_velocity_penalty,
     trunk_vertical_accel_penalty,
@@ -203,27 +166,18 @@ from mjlab_microduck.mdp.rewards.recovery import (
     feet_air_time_upright,
     height_progress,
     joint_torque_rate_l2_fallen_scaled,
-    recovery_stepping_reward,
     recovery_success,
     servo_acc_spike_penalty,
     servo_stall_penalty,
     upright_progress,
 )
 from mjlab_microduck.mdp.rewards.regularization import (
-    _HIP_PITCH_KNEE_CFG,
     _NECK_JOINT_CFG,
     action_over_limit_penalty,
-    bilateral_symmetry_penalty,
-    hip_pitch_knee_vel_l2,
-    joint_accelerations_l2,
     joint_deviation_l1,
-    joint_pos_limit_proximity,
     joint_torque_rate_l2,
     joint_torques_l2,
-    leg_action_acceleration_l2,
-    leg_action_rate_l2,
     leg_joint_vel_l2,
-    neck_action_acceleration_l2,
     neck_action_rate_l2,
     neck_joint_pos_l2,
     neck_joint_vel_l2,
@@ -231,7 +185,6 @@ from mjlab_microduck.mdp.rewards.regularization import (
 from mjlab_microduck.mdp.rewards.roller_crouch import (
     _crouch_pose_error,
     crouch_forward_lean,
-    crouch_glide_height_by_phase,
     crouch_glide_pose_by_phase,
     crouch_glide_pose_l1,
     crouch_glide_reward_from_values,
@@ -243,10 +196,7 @@ from mjlab_microduck.mdp.rewards.rollers import (
     _ROLLER_FEET_SITE_CFG,
     _forward_progress_gate,
     braking_reward,
-    coasting_reward,
-    contact_frequency_penalty,
     feet_flat_penalty,
-    feet_tiptoe_alignment,
     forward_lean_reward,
     gait_symmetry_penalty,
     glide_reward,

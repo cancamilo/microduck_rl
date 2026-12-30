@@ -130,31 +130,3 @@ def event_param_curriculum(
     event_cfg.params.update(current)
     first_val = next(iter(current.values()))
     return torch.tensor(float(first_val) if isinstance(first_val, (int, float)) else 0.0)
-
-
-def face_down_prob_curriculum(
-    env: ManagerBasedRlEnv,
-    env_ids: torch.Tensor,
-    event_name: str,
-    prob_stages: list[dict],
-) -> torch.Tensor:
-    """Ramp face_down_prob on a reset event over training.
-
-    Args:
-        event_name: name of the event term using set_random_prone_orientation
-        prob_stages: list of {step: int, prob: float}. Higher prob = more
-            face-down resets (easier task); ramp toward 0.5 as training proceeds.
-    """
-    del env_ids
-
-    # NOTE: must update the live EventManager term_cfg, not env.cfg.events —
-    # EventManager.__init__ does deepcopy(cfg), so mutating env.cfg.events is a no-op.
-    event_cfg = env.event_manager.get_term_cfg(event_name)
-
-    current_prob = prob_stages[0]["prob"]
-    for stage in prob_stages:
-        if env.common_step_counter > stage["step"]:
-            current_prob = stage["prob"]
-
-    event_cfg.params["face_down_prob"] = current_prob
-    return torch.tensor([current_prob])

@@ -77,46 +77,6 @@ def randomize_base_orientation(
     env.sim.data.qpos[env_ids, root_quat_idx : root_quat_idx + 4] = new_quat
 
 
-def set_face_down_orientation(
-    env: ManagerBasedRlEnv,
-    env_ids: torch.Tensor,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-):
-    """Set the robot to a prone (belly-down) orientation for stand-up training.
-
-    Rotates the robot 90° forward around the pitch axis (Y) so the front/belly
-    faces the ground and legs point upward. Combined with a random yaw.
-
-    Quaternion derivation:
-        quat_pitch90 = [s, 0, s, 0]   where s = sqrt(2)/2  (90° around Y)
-        quat_yaw     = [cy, 0, 0, sy]
-        combined     = quat_yaw * quat_pitch90 = [s*cy, -s*sy, s*cy, s*sy]
-    """
-    if env_ids is None or len(env_ids) == 0:
-        return
-    env_ids = env_ids.to(env.device, dtype=torch.int)
-    num = len(env_ids)
-
-    yaw = torch.rand(num, device=env.device) * 2 * np.pi - np.pi
-    cy = torch.cos(yaw * 0.5)
-    sy = torch.sin(yaw * 0.5)
-    s = 2.0**-0.5  # sqrt(2)/2
-
-    new_quat = torch.stack(
-        [
-            s * cy,  # w
-            -s * sy,  # x
-            s * cy,  # y
-            s * sy,  # z
-        ],
-        dim=1,
-    )
-
-    # Freejoint qpos: [x, y, z, qw, qx, qy, qz, ...]
-    env.sim.data.qpos[env_ids, 3:7] = new_quat
-    env.sim.data.qvel[env_ids, :6] = 0.0
-
-
 def set_random_prone_orientation(
     env: ManagerBasedRlEnv,
     env_ids: torch.Tensor,

@@ -1,6 +1,5 @@
 """Trunk attitude, height and stillness."""
 
-import math
 from typing import Optional
 
 import torch
@@ -181,48 +180,6 @@ def standing_composite_score(
     return height_score * upright_score * pose_score
 
 
-def standing_success_bonus(
-    env: ManagerBasedRlEnv,
-    target_height: float,
-    height_tol: float,
-    upright_threshold: float,
-    pose_tol: float,
-    joint_indices: list,
-    target_overrides: Optional[dict] = None,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Binary bonus: 1.0 iff height, uprightness AND pose are all within tol.
-
-    Creates a discrete goal-state attractor that gradient-based pose/upright/
-    height rewards can't fully match by themselves. Surrounding compromises
-    (lean trunk to balance head-forward CoM, park 1cm short of target z,
-    etc.) collect partial gradient credit but ZERO bonus — the bonus is
-    available only at the true goal state, so it changes the policy's
-    relative preference once the rest of the rewards have brought it close.
-    """
-    asset = env.scene[asset_cfg.name]
-
-    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
-    height_ok = (z - target_height).abs() <= height_tol
-
-    quat = asset.data.root_link_quat_w
-    qx = quat[:, 1]
-    qy = quat[:, 2]
-    upright = 1.0 - 2.0 * (qx * qx + qy * qy)
-    upright_ok = upright >= upright_threshold
-
-    target = _servo_default_joint_pos(env, asset).clone()
-    if target_overrides:
-        for idx, val in target_overrides.items():
-            target[:, idx] = val
-    joint_pos = _servo_joint_pos(env, asset)[:, joint_indices]
-    target = target[:, joint_indices]
-    pose_err = (joint_pos - target).abs().max(dim=-1).values  # tightest joint
-    pose_ok = pose_err <= pose_tol
-
-    return (height_ok & upright_ok & pose_ok).float()
-
-
 def descent_speed_reward(
     env: ManagerBasedRlEnv,
     cap: float = 0.8,
@@ -297,86 +254,6 @@ def com_height_target(
     return reward
 
 
-def sit_grounded(
-    env: ManagerBasedRlEnv,
-    sensor_name: str,
-    command_name: Optional[str] = None,
-    sin_threshold: float = 0.7,
-    min_progress_frac: float = 0.0,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-    upright_cos_threshold: float = 0.5,
-) -> torch.Tensor:
-    """Positive reward for trunk-ground contact WHILE upright.
-
-    Gated additionally on the trunk's body-frame +Z axis pointing in roughly the
-    world-up direction (cosine >= ``upright_cos_threshold``, default 0.5 → up to
-    60° tilt accepted). Without this gate, the policy can earn the contact
-    bonus by tipping sideways or face-forward — the trunk hits the ground in
-    those weird poses, sit_grounded fires, and the policy converges to a
-    "fallen" mode that competes with the actual sit pose.
-
-    When ``command_name`` is provided, the reward is gated to the sit window of
-    a phase command. Otherwise it's always-on, optionally gated to the late
-    part of the episode via ``min_progress_frac``.
-    """
-    if sensor_name not in env.scene.sensors:
-        return torch.zeros(env.num_envs, device=env.device)
-    sensor = env.scene.sensors[sensor_name]
-    found = sensor.data.found
-    if found.dim() > 1:
-        found = found.sum(dim=-1)
-    has_contact = (found > 0).float()
-
-    # Upright check: trunk body's +Z (world frame, third column of rotation matrix
-    # derived from the trunk quaternion) dot world-up = trunk's body-up · world-up.
-    # Equivalently: 1 - 2*(qx² + qy²) for a unit quaternion (w, x, y, z).
-    asset: Entity = env.scene[asset_cfg.name]
-    quat = asset.data.root_link_quat_w  # (N, 4) = (w, x, y, z)
-    qx, qy = quat[:, 1], quat[:, 2]
-    upright_cos = 1.0 - 2.0 * (qx * qx + qy * qy)
-    is_upright = (upright_cos >= upright_cos_threshold).float()
-
-    contact_upright = has_contact * is_upright
-
-    if command_name is None:
-        if min_progress_frac > 0.0:
-            progress = env.episode_length_buf.float() / float(env.max_episode_length)
-            late_enough = (progress >= min_progress_frac).float()
-            return late_enough * contact_upright
-        return contact_upright
-    cmd = env.command_manager.get_command(command_name)
-    in_sit_window = (cmd[:, 1] > sin_threshold).float()
-    return in_sit_window * contact_upright
-
-
-def sit_stability(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-    command_name: Optional[str] = None,
-    ang_vel_std: float = 0.5,
-    sin_threshold: float = 0.7,
-    min_progress_frac: float = 0.0,
-) -> torch.Tensor:
-    """Bonus for low body angular velocity.
-
-    Phase-gated when ``command_name`` is set (sit window of a phase command).
-    Always-on otherwise, optionally restricted to the late part of the episode
-    via ``min_progress_frac``. Encourages a stable rest pose.
-    """
-    asset = env.scene[asset_cfg.name]
-    ang_vel_norm = asset.data.root_link_ang_vel_w.norm(dim=-1)
-    stillness = torch.exp(-((ang_vel_norm / ang_vel_std) ** 2))
-    if command_name is None:
-        if min_progress_frac > 0.0:
-            progress = env.episode_length_buf.float() / float(env.max_episode_length)
-            late_enough = (progress >= min_progress_frac).float()
-            return late_enough * stillness
-        return stillness
-    cmd = env.command_manager.get_command(command_name)
-    in_sit_window = (cmd[:, 1] > sin_threshold).float()
-    return in_sit_window * stillness
-
-
 def height_target_gaussian(
     env: ManagerBasedRlEnv,
     target_height: float,
@@ -445,39 +322,6 @@ def trunk_downward_velocity_penalty(
     asset = env.scene[asset_cfg.name]
     vz = torch.nan_to_num(asset.data.root_link_lin_vel_w[:, 2], nan=0.0)
     return -torch.clamp(-vz - max_down_vel, min=0.0)
-
-
-def seated_stillness(
-    env: ManagerBasedRlEnv,
-    height_full: float = 0.06,
-    height_zero: float = 0.08,
-    vel_std: float = 0.05,
-    tilt_full_deg: float = 25.0,
-    tilt_zero_deg: float = 60.0,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Reward trunk stillness while seated UPRIGHT: |v| Gaussian, z- and tilt-gated.
-
-    exp(-(|v|/vel_std)²) · smoothstep(z) · smoothstep(tilt). The z gate is full
-    below ``height_full`` and zero above ``height_zero`` (inactive during the
-    descent). The tilt gate is full below ``tilt_full_deg`` and zero above
-    ``tilt_zero_deg`` — WITHOUT it, "lie still on your back" scores as well as
-    "sit still upright" (the trunk on its back is inside the seated z band and
-    perfectly motionless), which is exactly the exploit run 2 converged to.
-    Makes "rest quietly, upright, at the seated height" the only rewarded rest.
-    """
-    asset = env.scene[asset_cfg.name]
-    v = torch.nan_to_num(asset.data.root_link_lin_vel_w, nan=0.0).norm(dim=-1)
-    z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
-    t = torch.clamp((height_zero - z) / max(height_zero - height_full, 1e-6), 0.0, 1.0)
-    z_gate = t * t * (3.0 - 2.0 * t)
-    quat = asset.data.root_link_quat_w
-    cos_tilt = 1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
-    cos_full = math.cos(math.radians(tilt_full_deg))
-    cos_zero = math.cos(math.radians(tilt_zero_deg))
-    u = torch.clamp((cos_tilt - cos_zero) / max(cos_full - cos_zero, 1e-6), 0.0, 1.0)
-    tilt_gate = u * u * (3.0 - 2.0 * u)
-    return torch.exp(-((v / vel_std) ** 2)) * z_gate * tilt_gate
 
 
 def upright_while_tall(

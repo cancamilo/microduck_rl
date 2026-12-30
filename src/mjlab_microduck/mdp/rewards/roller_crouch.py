@@ -65,36 +65,6 @@ def crouch_glide_reward_from_values(
     return torch.exp(-(((com_height - target) / std) ** 2))
 
 
-def crouch_glide_height_by_phase(
-    env: ManagerBasedRlEnv,
-    command_name: str = "twist",
-    height_low: float = 0.075,
-    height_high: float = 0.11,
-    hold_lo: float = 0.375,
-    hold_hi: float = 0.625,
-    std: float = 0.02,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Reward principale : suit la cible de hauteur du tronc le long de la phase.
-
-    La hauteur du CoM est calculée comme dans `com_height_target` (world z moins
-    l'origine du terrain, nan->0). La phase provient de la commande GroundPick.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    com_height = torch.nan_to_num(asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0)
-    cmd = env.command_manager.get_command(command_name)
-    return crouch_glide_reward_from_values(
-        com_height,
-        cmd[:, 0],
-        cmd[:, 1],
-        height_low,
-        height_high,
-        hold_lo,
-        hold_hi,
-        std,
-    )
-
-
 def forward_speed_reward(
     env: ManagerBasedRlEnv,
     vel_ref: float = 0.2,

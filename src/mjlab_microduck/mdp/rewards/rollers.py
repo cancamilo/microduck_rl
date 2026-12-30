@@ -86,36 +86,6 @@ def feet_flat_penalty(
     return per_foot.sum(dim=1)
 
 
-def feet_tiptoe_alignment(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _ROLLER_FEET_SITE_CFG,
-    command_name: str = "twist",
-    command_threshold: float = 0.01,
-) -> torch.Tensor:
-    """Reward each foot site's local x-axis pointing downward — tiptoe stance.
-
-    When flat, foot site x points roughly forward (horizontal). Pitching the
-    foot forward (heel up, toe down) rotates x toward world -Z. We reward the
-    z-component of the foot x-axis being -1 (perfectly downward).
-
-    Per foot: alignment ∈ [-1, 1], summed over both feet ∈ [-2, 2].
-
-    Gated on |vel_cmd_xy| > command_threshold so the policy isn't required to
-    stand on tiptoes at rest — only while walking. The companion
-    feet_flat_penalty is NOT used in this task; the two would fight.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    quats = asset.data.site_quat_w[:, asset_cfg.site_ids, :]  # (B, N, 4) [w, x, y, z]
-    w, qx, qy, qz = quats[:, :, 0], quats[:, :, 1], quats[:, :, 2], quats[:, :, 3]
-    x_axis_z = 2.0 * (qx * qz - w * qy)  # (B, N) — z-component of local x-axis in world
-    alignment = (-x_axis_z).sum(dim=-1)  # +1 per foot when pointing straight down
-
-    cmd = env.command_manager.get_command(command_name)
-    cmd_mag = torch.linalg.norm(cmd[:, :2], dim=1)
-    active = (cmd_mag > command_threshold).float()
-    return alignment * active
-
-
 def wheel_speed_reward(
     env: ManagerBasedRlEnv,
     command_name: str,
@@ -154,34 +124,6 @@ def wheel_speed_reward(
     return torch.clamp(cmd_x, min=0.0) * torch.tanh(torch.clamp(forward_omega, min=0.0) / omega_scale)
 
 
-def coasting_reward(
-    env: ManagerBasedRlEnv,
-    command_name: str,
-    vel_std: float = 0.3,
-    stillness_std: float = 5.0,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(r".*(hip|knee|ankle).*",)),
-) -> torch.Tensor:
-    """Reward coasting: low leg-joint velocity while at target speed.
-
-    Returns exp(-vel_error / vel_std²) × exp(-sum(joint_vel²) / stillness_std²).
-    Both factors must be high simultaneously — robot is rewarded for being at
-    target speed AND keeping its legs still (gliding), not for either alone.
-
-    Typical values when coasting well: ~0.7–1.0.  When actively stomping at
-    speed the joint_vel term suppresses the reward toward 0.
-    """
-    cmd = env.command_manager.get_command(command_name)
-    vel_b = env.scene["robot"].data.root_link_lin_vel_b[:, :2]
-    vel_error = torch.sum(torch.square(cmd[:, :2] - vel_b), dim=1)
-    at_speed = torch.exp(-vel_error / vel_std**2)
-
-    asset: Entity = env.scene[asset_cfg.name]
-    joint_vel_sq = torch.sum(torch.square(asset.data.joint_vel[:, asset_cfg.joint_ids]), dim=1)
-    stillness = torch.exp(-joint_vel_sq / stillness_std**2)
-
-    return at_speed * stillness
-
-
 def braking_reward(
     env: ManagerBasedRlEnv,
     command_name: str,
@@ -201,79 +143,6 @@ def braking_reward(
     fwd_vel = env.scene["robot"].data.root_link_lin_vel_b[:, 0]
     stopped = torch.exp(-(fwd_vel.clamp(min=0.0) ** 2) / (vel_std**2))
     return braking_strength * stopped
-
-
-def contact_frequency_penalty(
-    env: ManagerBasedRlEnv,
-    sensor_name: str = "feet_ground_contact",
-    max_contact_changes_per_sec: float = 4.0,
-    command_threshold: float = 0.01,
-) -> torch.Tensor:
-    """
-    Penalize high frequency of contact changes to encourage slower stepping.
-    Tracks the number of contact state changes per second and penalizes when above threshold.
-
-    Args:
-        env: The environment
-        sensor_name: Name of the contact sensor
-        max_contact_changes_per_sec: Maximum allowed contact changes per second
-        command_threshold: Minimum command magnitude to apply penalty
-
-    Returns:
-        Penalty tensor of shape (num_envs,) - negative when exceeding threshold
-    """
-    if sensor_name not in env.scene.sensors:
-        return torch.zeros(env.num_envs, device=env.device)
-
-    # Check if command is above threshold
-    if "twist" in env.command_manager._terms:
-        cmd = env.command_manager.get_command("twist")
-        cmd_vel = cmd[:, :3]
-        cmd_norm = torch.linalg.norm(cmd_vel, dim=1)
-        active_mask = cmd_norm > command_threshold
-    else:
-        active_mask = torch.ones(env.num_envs, device=env.device, dtype=torch.bool)
-
-    sensor = env.scene.sensors[sensor_name]
-    contacts = sensor.data.found[:, :2]  # (num_envs, 2)
-
-    # Initialize tracking if needed
-    if not hasattr(env, "_contact_change_count"):
-        env._contact_change_count = torch.zeros(env.num_envs, device=env.device)
-        env._contact_change_timer = torch.zeros(env.num_envs, device=env.device)
-        env._prev_contacts_for_freq = contacts.clone()
-        return torch.zeros(env.num_envs, device=env.device)
-
-    # Detect any contact changes (either foot)
-    contact_changed = torch.any(contacts != env._prev_contacts_for_freq, dim=1)
-
-    # Increment change counter
-    env._contact_change_count += contact_changed.float()
-
-    # Update timer
-    env._contact_change_timer += env.step_dt
-
-    # Calculate current frequency (changes per second)
-    # Avoid division by zero
-    freq = env._contact_change_count / torch.clamp(env._contact_change_timer, min=0.01)
-
-    # Reset counter and timer every 1 second
-    reset_mask = env._contact_change_timer >= 1.0
-    env._contact_change_count[reset_mask] = 0.0
-    env._contact_change_timer[reset_mask] = 0.0
-
-    # Penalize when frequency exceeds maximum
-    # Use quadratic penalty for frequencies above threshold
-    excess_freq = torch.clamp(freq - max_contact_changes_per_sec, min=0.0)
-    penalty = -torch.square(excess_freq)
-
-    # Update previous contacts
-    env._prev_contacts_for_freq = contacts.clone()
-
-    # Apply command threshold mask
-    penalty = penalty * active_mask.float()
-
-    return penalty
 
 
 def skating_air_time_reward(

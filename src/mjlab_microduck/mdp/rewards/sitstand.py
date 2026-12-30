@@ -197,7 +197,7 @@ def posture_stillness(
 ) -> torch.Tensor:
     """Reward trunk stillness while AT the commanded posture, upright.
 
-    Generalizes ``seated_stillness`` to both rest states: exp(-(|v|/std)²)
+    Stillness in both rest states: exp(-(|v|/std)²)
     gated by a smoothstep on |z − commanded z| (full inside ``band_full``,
     zero beyond ``band_zero`` → inactive during transitions) and by trunk
     tilt (a tilted rest — back/face/side — earns nothing). Additionally gated

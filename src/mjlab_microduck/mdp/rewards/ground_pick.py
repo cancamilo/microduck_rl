@@ -69,63 +69,6 @@ def mouth_perpendicular_to_ground(
     return approach_weight * alignment
 
 
-def ground_pick_return_pose(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-    std: float = 0.3,
-    command_name: str = "twist",
-    joint_indices: Optional[list] = None,
-) -> torch.Tensor:
-    """Reward for returning to the standing pose after ground pick, weighted by the return phase.
-
-    The return phase is the second half-cycle (sin < 0, phase ∈ [0.5, 1.0]),
-    smoothly weighted by max(0, -sin(2π*phase)).
-
-    Args:
-        std: Gaussian std per joint (rad).
-        joint_indices: Subset of joints to evaluate. Use to apply different stds
-            to leg joints vs neck/head joints (call this reward twice).
-    """
-    asset = env.scene[asset_cfg.name]
-    joint_pos = _servo_joint_pos(env, asset)  # (num_envs, n_servo_joints)
-    default_pos = _servo_default_joint_pos(env, asset)
-
-    if joint_indices is not None:
-        joint_pos = joint_pos[:, joint_indices]
-        default_pos = default_pos[:, joint_indices]
-
-    pose_reward = torch.exp(-(((joint_pos - default_pos) / std) ** 2)).mean(dim=-1)
-
-    # Return weight: max(0, -sin(2π*phase)) — peaks at 1 at phase=0.75, zero at 0.5 and 1
-    cmd = env.command_manager.get_command(command_name)
-    return_weight = torch.clamp(-cmd[:, 1], min=0.0)
-
-    return return_weight * pose_reward
-
-
-def ground_pick_return_upright(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-    std: float = 0.4,
-    command_name: str = "twist",
-) -> torch.Tensor:
-    """Reward trunk verticality, weighted by the RETURN phase (stand-up aid).
-
-    Same return weighting as ``ground_pick_return_pose`` (``max(0, -sin(2π·phase))``)
-    so it only rewards being upright during the stand-up, never fighting the
-    forward lean of the approach. Verticality = ``exp(-tilt²/std²)`` with the same
-    tilt proxy as ``body_upright_gaussian`` (``2*(qx²+qy²) ≈ 1-cos(tilt)``). A broad
-    std (0.4 rad ≈ 23°) gives gradient even from a fairly tilted crouch.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    quat = asset.data.root_link_quat_w
-    tilt_sq = 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)  # qx² + qy²
-    upright = torch.exp(-tilt_sq / (std * std))
-    cmd = env.command_manager.get_command(command_name)
-    return_weight = torch.clamp(-cmd[:, 1], min=0.0)
-    return return_weight * upright
-
-
 # --------------------------------------------------------------------------- #
 # Ground-pick : gating de phase SEGMENTÉ (durées descente/palier/remontée/repos #
 # indépendantes, au lieu de la pondération sinusoïdale max(0,±sin)).            #
@@ -194,7 +137,7 @@ def ground_pick_return_pose_phased(
     hold_end: float = 0.35,
     rise_end: float = 0.60,
 ) -> torch.Tensor:
-    """ground_pick_return_pose gaté par la up-gate segmentée (remontée+repos)."""
+    """Return to the standing pose, gated to the segmented rise + rest (up-gate)."""
     asset = env.scene[asset_cfg.name]
     joint_pos = _servo_joint_pos(env, asset)
     default_pos = _servo_default_joint_pos(env, asset)
@@ -214,7 +157,11 @@ def ground_pick_return_upright_phased(
     hold_end: float = 0.35,
     rise_end: float = 0.60,
 ) -> torch.Tensor:
-    """ground_pick_return_upright gaté par la up-gate segmentée."""
+    """Trunk verticality, gated to the segmented rise + rest (stand-up aid).
+
+    Verticality = exp(-tilt²/std²) with tilt² ≈ 2(qx² + qy²). A broad std (0.4 rad)
+    gives gradient even from a fairly tilted crouch.
+    """
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w
     tilt_sq = 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
