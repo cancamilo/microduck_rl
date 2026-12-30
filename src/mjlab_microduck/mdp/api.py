@@ -13,7 +13,7 @@ from mjlab_microduck.framework.patches import (
     _prev_runner_load,
     _safe_compute_returns,
 )
-from mjlab_microduck.mdp.commands.ground_pick import GroundPickPhaseCommand, GroundPickPhaseCommandCfg
+from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommand, GroundPickPhaseCommandCfg
 from mjlab_microduck.mdp.commands.pose import (
     StandingGatedPoseCommand,
     StandingGatedPoseCommandCfg,
@@ -112,7 +112,6 @@ from mjlab_microduck.mdp.rewards.command_tracking import (
     head_pose_bias_penalty,
     head_pose_tracking,
 )
-from mjlab_microduck.mdp.rewards.dance import _dance_pose_error, dance_pose_l1, dance_pose_track
 from mjlab_microduck.mdp.rewards.ground_pick import (
     _gp_phase,
     ground_pick_return_pose_phased,

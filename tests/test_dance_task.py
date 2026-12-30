@@ -4,11 +4,9 @@ from types import SimpleNamespace
 import torch
 
 from mjlab_microduck import dance, layout
-from mjlab_microduck.tasks.mdp import dance_pose_l1, dance_pose_track
-from mjlab_microduck.tasks.microduck_dance_env_cfg import (
-    DANCE_JOINTS,
-    make_microduck_dance_env_cfg,
-)
+from mjlab_microduck.tasks.dance.rewards import dance_pose_l1, dance_pose_track
+from mjlab_microduck.tasks.dance.settings import DANCE_JOINTS, DanceSettings
+from mjlab_microduck.tasks.dance.task import DanceTask
 
 
 def _env(phase, joint_offsets):
@@ -39,7 +37,7 @@ def test_reward_follows_the_choreography_at_the_clock_phase():
 
 
 def test_dance_task_swaps_walking_for_the_beat_clock():
-    cfg = make_microduck_dance_env_cfg()
+    cfg = DanceTask().build()
     assert cfg.commands["twist"].period == dance.cycle_period()
     for walking_term in ("track_linear_velocity", "air_time", "pose", "head_pose_tracking"):
         assert walking_term not in cfg.rewards
@@ -47,3 +45,9 @@ def test_dance_task_swaps_walking_for_the_beat_clock():
     # Self-negating L1 terms need positive weights.
     assert cfg.rewards["dance_l1"].weight > 0 and cfg.rewards["rest_joints_l1"].weight > 0
     assert "mouth" not in cfg.rewards["rest_joints_l1"].params["joint_names"]
+
+
+def test_settings_reach_the_cfg():
+    cfg = DanceTask(DanceSettings(legs_std=0.5, max_iterations=10)).build()
+    assert cfg.rewards["dance_legs"].params["std"] == 0.5
+    assert DanceTask(DanceSettings(max_iterations=10)).rl_cfg().max_iterations == 10

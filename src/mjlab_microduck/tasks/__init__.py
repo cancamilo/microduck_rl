@@ -67,11 +67,9 @@ from .microduck_roulade_env_cfg import (
     make_microduck_roulade_env_cfg,
     MicroduckRouladeRlCfg,
 )
-from .microduck_dance_env_cfg import (
-    make_microduck_dance_env_cfg,
-    MicroduckDanceRlCfg,
-)
 from .backlash import make_backlash_variant
+from .dance.task import DanceTask
+from .registry import register
 
 # Standard velocity task
 register_mjlab_task(
@@ -240,13 +238,7 @@ register_mjlab_task(
 )
 
 # Dance — stand on the spot and follow dance.py to a fixed beat (beat clock in the twist slots).
-register_mjlab_task(
-    task_id="Mjlab-Dance-Flat-MicroDuck",
-    env_cfg=make_microduck_dance_env_cfg(),
-    play_env_cfg=make_microduck_dance_env_cfg(play=True),
-    rl_cfg=MicroduckDanceRlCfg,
-    runner_cls=MicroduckOnPolicyRunner,
-)
+register(DanceTask())
 
 # Backlash variants — ±1° serial gear play per servo + encoder-through-backlash
 # actuator feedback and joint obs (see tasks/backlash.py). Each family keeps its

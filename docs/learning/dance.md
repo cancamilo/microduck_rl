@@ -96,7 +96,8 @@ would the policy need to sense to correct it in time?
 ## Step 2: Train
 
 The task is `Mjlab-Dance-Flat-MicroDuck`
-([cfg](../../src/mjlab_microduck/tasks/microduck_dance_env_cfg.py)). It is the walking recipe,
+([code](../../src/mjlab_microduck/tasks/dance/task.py), its numbers in
+[`settings.py`](../../src/mjlab_microduck/tasks/dance/settings.py)). It is the walking recipe,
 with the same randomisation and random pushes, but the walking rewards are replaced:
 
 | Reward | Weight | Why |

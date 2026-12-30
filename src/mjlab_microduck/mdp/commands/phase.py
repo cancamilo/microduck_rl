@@ -1,4 +1,4 @@
-"""Phase clock of the ground pick."""
+"""Phase clock command: [cos(2π·phase), sin(2π·phase), 0] in the twist slot (ground pick, dance)."""
 
 from dataclasses import dataclass as _dataclass
 
