@@ -59,10 +59,28 @@ share-training = "mjlab_microduck.publish.training:main"
 [tool.ruff]
 src = ["src"]  # Helpful for recognizing first-party imports.
 indent-width = 4
+line-length = 120
 exclude = [
   "src/mjlab/third_party",
   "typings",
 ]
+
+[tool.ruff.lint]
+# Correctness only (syntax errors, undefined or unused names). Pinned: newer
+# ruff releases turn on far more rules by default.
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Pre-refactor code: an entry goes when its file is moved or cleaned.
+# Undefined names (F821) stay checked everywhere.
+"scripts/*" = ["F401", "F541", "F841"]
+"src/mjlab_microduck/export.py" = ["F401", "F841"]
+"src/mjlab_microduck/legacy_ckpt.py" = ["F841"]
+"src/mjlab_microduck/robot/microduck_constants.py" = ["F401"]
+"src/mjlab_microduck/tasks/mdp.py" = ["F401", "F811", "F841"]
+"src/mjlab_microduck/tasks/microduck_standup_env_cfg.py" = ["F841"]
+"src/mjlab_microduck/tasks/microduck_velstand_env_cfg.py" = ["F401"]
+"src/mjlab_microduck/tasks/testbench_env_cfg.py" = ["F401"]
 
 [tool.uv]
 override-dependencies = [
@@ -113,6 +131,10 @@ url = "https://download.pytorch.org/whl/cu129"
 explicit = true
 
 [dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
 notebook = [
     "ipykernel>=7.4.0",
     "python-dotenv>=1.2.5",
