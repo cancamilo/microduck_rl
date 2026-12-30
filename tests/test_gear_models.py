@@ -56,5 +56,5 @@ def test_plastic_gears_opt_out(value):
 
 
 def test_plastic_gears_flag_reaches_hf_jobs():
-    src = (_ROOT / "src/mjlab_microduck/hf_jobs.py").read_text()
+    src = (_ROOT / "src/mjlab_microduck/tools/hf_jobs.py").read_text()
     assert 'env["MICRODUCK_PLASTIC_GEARS"] = os.environ["MICRODUCK_PLASTIC_GEARS"]' in src

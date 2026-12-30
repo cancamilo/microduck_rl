@@ -35,7 +35,7 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.features.actuator import add_action_history_reset, add_bam_friction_fields
 from mjlab_microduck.framework.features.domain_randomization import (
     add_armature_randomization,
@@ -74,7 +74,7 @@ from mjlab_microduck.mdp.rewards.regularization import joint_torques_l2, neck_ac
 from mjlab_microduck.mdp.rewards.rollers import feet_flat_penalty
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_GROUND_PICK_ROBOT_CFG
 from mjlab_microduck.tasks.ground_pick.settings import GroundPickSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 TASK_IDS = {False: "Mjlab-GroundPick-Flat-MicroDuck", True: "Mjlab-GroundPick-Rough-MicroDuck"}
 WALKING_REWARDS = (

@@ -16,7 +16,7 @@ from mjlab.managers import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.velocity import mdp
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.features.sensors import self_collision_sensor
 from mjlab_microduck.mdp.rewards.command_tracking import head_pose_tracking
 from mjlab_microduck.mdp.rewards.posture import (

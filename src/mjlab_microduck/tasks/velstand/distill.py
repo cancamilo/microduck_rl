@@ -60,8 +60,9 @@ import torch
 from rsl_rl.algorithms import PPO
 from tensordict import TensorDict
 
-from mjlab_microduck import layout, legacy_ckpt
-from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg
+from mjlab_microduck.core import layout
+from mjlab_microduck.framework import legacy_ckpt
+from mjlab_microduck.framework.symmetry import PpoWithSymmetryCfg
 
 EXPERT_CACHE_DIR = Path("logs/rsl_rl/expert_cache")
 
@@ -141,7 +142,7 @@ class PpoWithExpertBcCfg(PpoWithSymmetryCfg):
     """PpoWithSymmetryCfg + fallen-gated expert behavior cloning."""
 
     bc_cfg: dict | None = field(default_factory=default_bc_cfg)
-    class_name: str = "mjlab_microduck.tasks.distill.PpoWithExpertBc"
+    class_name: str = "mjlab_microduck.tasks.velstand.distill.PpoWithExpertBc"
 
 
 def fallen_mask_from_obs(obs: torch.Tensor, gravity_slice: tuple[int, int], gate_tilt_deg: float) -> torch.Tensor:
@@ -256,7 +257,7 @@ def _resolve_checkpoint(bc_cfg: dict, prefix: str = "") -> Path | None:
         return Path(bc_cfg[f"{prefix}checkpoint_path"])
     run = bc_cfg.get(f"{prefix}wandb_run_path")
     if bc_cfg.get(f"{prefix}hf_checkpoint"):
-        from mjlab_microduck.checkpoints import resolve
+        from mjlab_microduck.tools.checkpoints import resolve
 
         try:
             return resolve(bc_cfg[f"{prefix}hf_checkpoint"])

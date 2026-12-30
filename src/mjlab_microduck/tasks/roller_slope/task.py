@@ -31,7 +31,7 @@ from mjlab_microduck.mdp.rewards.rollers import feet_flat_penalty, wheel_glide_r
 from mjlab_microduck.mdp.terminations.state import root_height_below
 from mjlab_microduck.tasks.roller_slope.settings import RollerSlopeSettings
 from mjlab_microduck.tasks.rollers.task import RollersTask
-from mjlab_microduck.tasks.slope_terrain import FlatRampTerrainCfg
+from mjlab_microduck.tasks.roller_slope.terrain import FlatRampTerrainCfg
 
 # mouth: a policy joint everywhere since 2026-12
 KEPT_ROLLER_REWARDS = ("action_rate_l2", "mouth_tracking")

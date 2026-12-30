@@ -52,7 +52,7 @@ def maybe_init_checkpoint() -> None:
     """
     if not _invoked_as_train() or not any(a.split("=", 1)[0] == "--init-checkpoint" for a in sys.argv[1:]):
         return
-    from mjlab_microduck.checkpoints import consume_init_flag, install_init_checkpoint_patch
+    from mjlab_microduck.tools.checkpoints import consume_init_flag, install_init_checkpoint_patch
 
     sys.argv[1:] = consume_init_flag(sys.argv[1:])
     install_init_checkpoint_patch()
@@ -73,6 +73,6 @@ def maybe_submit_to_hf_jobs() -> None:
     if not _invoked_as_train():
         return
 
-    from mjlab_microduck.hf_jobs import submit
+    from mjlab_microduck.tools.hf_jobs import submit
 
     sys.exit(submit([a for a in sys.argv[1:] if a != _FLAG]))

@@ -48,7 +48,7 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.features.actuator import add_action_history_reset, add_bam_friction_fields
 from mjlab_microduck.framework.features.domain_randomization import (
     add_armature_randomization,
@@ -92,7 +92,7 @@ from mjlab_microduck.tasks.roulade.rewards import (
 )
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_STANDUP_ROBOT_CFG
 from mjlab_microduck.tasks.roulade.settings import RouladeSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 WALKING_REWARDS = (
     "track_linear_velocity",

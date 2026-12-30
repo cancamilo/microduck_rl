@@ -67,7 +67,7 @@ from mjlab_microduck.tasks.spin.rewards import (
 )
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_WALK_ROLLERS_ROBOT_CFG
 from mjlab_microduck.tasks.spin.settings import SpinSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 # Enveloppe de phase : constantes canoniques définies dans mdp/rewards/spin.py.
 ENVELOPE = {

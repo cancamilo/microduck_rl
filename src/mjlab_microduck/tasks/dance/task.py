@@ -10,7 +10,7 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.managers import RewardTermCfg
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 
-from mjlab_microduck import dance as choreography
+from mjlab_microduck.core import choreography
 from mjlab_microduck.framework.task import MicroduckTask
 from mjlab_microduck.framework.training import ppo_runner_cfg
 from mjlab_microduck.mdp.commands.phase import GroundPickPhaseCommandCfg

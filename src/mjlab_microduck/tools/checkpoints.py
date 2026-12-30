@@ -10,7 +10,7 @@ One resolver serves every place a checkpoint is read:
   - `uv run train <task> --init-checkpoint <spec>`: resume from a bundle (the train hook consumes the
     flag; the load happens just before `learn`, exactly where mjlab's own `--agent.resume` loads).
     Prefix `MICRODUCK_WARM_START=1` to restart the curricula when loading into another task.
-  - distillation teachers: `hf_checkpoint` / `anchor_hf_checkpoint` in `bc_cfg` (distill.py).
+  - distillation teachers: `hf_checkpoint` / `anchor_hf_checkpoint` in `bc_cfg` (tasks/velstand/distill.py).
   - `scripts/export.py --checkpoint-file <spec>` and `uv run publish --checkpoint-file <spec>`.
 """
 

@@ -3,7 +3,8 @@ from types import SimpleNamespace
 
 import torch
 
-from mjlab_microduck import dance, layout
+from mjlab_microduck.core import choreography as dance
+from mjlab_microduck.core import layout
 from mjlab_microduck.tasks.dance.rewards import dance_pose_l1, dance_pose_track
 from mjlab_microduck.tasks.dance.settings import DANCE_JOINTS, DanceSettings
 from mjlab_microduck.tasks.dance.task import DanceTask

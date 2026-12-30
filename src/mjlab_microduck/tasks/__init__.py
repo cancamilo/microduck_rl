@@ -4,15 +4,15 @@ Each task is a folder here: `task.py` (how it is built) and `settings.py` (its
 numbers). To add a task, add a folder and register it below.
 """
 
-from mjlab_microduck.train_hook import maybe_init_checkpoint, maybe_submit_to_hf_jobs
+from mjlab_microduck.tools.train_hook import maybe_init_checkpoint, maybe_submit_to_hf_jobs
 
 # `train <task> ... --hf-jobs` submits to HF Jobs and exits here, before any
 # of the cfg imports below: this module is what mjlab's plugin loader pulls
 # in, and it is the only train path no install order can take from us (see
-# train_hook.py). A no-op without the flag.
+# tools/train_hook.py). A no-op without the flag.
 maybe_submit_to_hf_jobs()
 # `--init-checkpoint <path | hf://bundle>`: resume/warm-start from a shared training bundle
-# (checkpoints.py, docs/training_checkpoints.md). A no-op without the flag.
+# (tools/checkpoints.py, docs/training_checkpoints.md). A no-op without the flag.
 maybe_init_checkpoint()
 
 # Importing this applies the mjlab patches every task relies on.
@@ -67,11 +67,11 @@ register(RollerStandUpTask())
 register(SpinTask())
 # Forward roll over the head, land back on the feet.
 register(RouladeTask())
-# Follow the choreography in dance.py to a fixed beat.
+# Follow the choreography in core/choreography.py to a fixed beat.
 register(DanceTask())
 
 # Backlash variants: ±1° serial gear play per servo + encoder-through-backlash
-# actuator feedback and joint obs (tasks/backlash.py). Each one keeps its base
+# actuator feedback and joint obs (framework/backlash.py). Each one keeps its base
 # task's collision model, so A/B comparisons stay unconfounded. Obs/action dims
 # are unchanged.
 _WALK = MICRODUCK_WALK_BACKLASH_ROBOT_CFG

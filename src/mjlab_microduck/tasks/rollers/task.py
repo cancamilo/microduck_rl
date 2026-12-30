@@ -88,7 +88,7 @@ from mjlab_microduck.mdp.rewards.rollers import (
 )
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_WALK_ROLLERS_ROBOT_CFG
 from mjlab_microduck.tasks.rollers.settings import RollersSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 KEPT_TEMPLATE_REWARDS = ("pose", "upright", "body_ang_vel", "angular_momentum", "action_rate_l2")
 WHEEL_JOINTS = r"^passive_.*wheel"

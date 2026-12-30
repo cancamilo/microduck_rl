@@ -223,7 +223,7 @@ def rollout_sim_mjlab(onnx_path: str, total_time: float, seed: int, action_scale
 
     from mjlab.envs import ManagerBasedRlEnv
 
-    from mjlab_microduck.tasks.testbench_env_cfg import make_testbench_env_cfg
+    from mjlab_microduck.tools.testbench_env_cfg import make_testbench_env_cfg
 
     env_cfg = make_testbench_env_cfg(play=True)
     env_cfg.scene.num_envs = 1

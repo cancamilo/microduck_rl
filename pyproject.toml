@@ -50,12 +50,12 @@ mjlab_microduck = "mjlab_microduck.tasks"
 # then finds some unrelated `train` on PATH (liblinear's, 2026-08-31).
 # The collision is harmless because the two shims are interchangeable:
 # --hf-jobs is intercepted from the `mjlab.tasks` entry point above
-# (train_hook.py), not here. Locked by tests/test_hf_jobs_flag.py.
-train = "mjlab_microduck.train_cli:main"
+# (tools/train_hook.py), not here. Locked by tests/test_hf_jobs_flag.py.
+train = "mjlab_microduck.tools.train_cli:main"
 # Serve a simulated body to the real `robotd` — see sim/body_server.py.
 duck-body = "mjlab_microduck.sim.body_server:main"
-publish = "mjlab_microduck.publish.cli:main"
-share-training = "mjlab_microduck.publish.training:main"
+publish = "mjlab_microduck.tools.publish.cli:main"
+share-training = "mjlab_microduck.tools.publish.training:main"
 [tool.ruff]
 src = ["src"]  # Helpful for recognizing first-party imports.
 indent-width = 4
@@ -74,11 +74,11 @@ select = ["E9", "F"]
 # Pre-refactor code: an entry goes when its file is moved or cleaned.
 # Undefined names (F821) stay checked everywhere.
 "scripts/*" = ["F401", "F541", "F841"]
-"src/mjlab_microduck/export.py" = ["F401", "F841"]
-"src/mjlab_microduck/legacy_ckpt.py" = ["F841"]
+"src/mjlab_microduck/tools/export.py" = ["F401", "F841"]
+"src/mjlab_microduck/framework/legacy_ckpt.py" = ["F841"]
 "src/mjlab_microduck/robot/microduck_constants.py" = ["F401"]
 "src/mjlab_microduck/mdp/events/*" = ["F841"]
-"src/mjlab_microduck/tasks/testbench_env_cfg.py" = ["F401"]
+"src/mjlab_microduck/tools/testbench_env_cfg.py" = ["F401"]
 
 [tool.uv]
 override-dependencies = [

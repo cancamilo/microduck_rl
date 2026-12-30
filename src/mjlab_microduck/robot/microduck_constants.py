@@ -171,7 +171,7 @@ FULL_COLLISION = CollisionCfg(
 # supply current limit that ROBOTIS's V4 firmware enforces in position control
 # (duck-control CURRENT_LIMIT_MA); the plastic-gear servos are modelled without
 # it. One actuator group with per-joint parameters, so all servos share the same
-# battery (see mjlab_microduck.bam_servos).
+# battery (see mjlab_microduck.core.bam_servos).
 METAL_GEAR_JOINTS_EXPR = r"(left|right)_hip_pitch|(left|right)_knee|neck_pitch"
 METAL_GEAR_PER_JOINT_MOTORS = ((METAL_GEAR_JOINTS_EXPR, "xl330m288t-MG"),)
 
@@ -269,7 +269,7 @@ MICRODUCK_GROUND_PICK_ROBOT_CFG = EntityCfg(
 
 # Backlash robots: base model + ±1° serial backlash hinge per servo.
 # Encoder reads through the backlash (BacklashEncoderBamActuator feedback +
-# joint_pos/vel_rel_backlash observations — see tasks/backlash.py).
+# joint_pos/vel_rel_backlash observations — see framework/backlash.py).
 # Groundcontact variant → VelStand/StandUp backlash tasks (mirrors
 # MICRODUCK_STANDUP_ROBOT_CFG); walk variant → Velocity backlash
 # tasks (mirrors MICRODUCK_WALK_ROBOT_CFG, keeps backlash-vs-base comparisons

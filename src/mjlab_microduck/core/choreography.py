@@ -11,7 +11,7 @@ import math
 
 import numpy as np
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 
 BPM = 90.0
 BEATS_PER_CYCLE = 2  # left tilt, then right tilt

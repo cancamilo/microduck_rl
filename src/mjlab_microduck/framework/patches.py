@@ -8,7 +8,7 @@ from mjlab.managers.reward_manager import RewardManager as _RewardManager
 from mjlab.rl import exporter_utils as _exporter_utils
 from rsl_rl.algorithms.ppo import PPO as _PPO
 
-from mjlab_microduck import layout as _layout
+from mjlab_microduck.core import layout as _layout
 
 # ---------------------------------------------------------------------------
 # Patch 1: RewardManager.compute — sanitize NaN rewards before they enter the
@@ -121,7 +121,7 @@ print("[mdp] Patch 4 active: ONNX export filters passive_* joints")
 # every step-based curriculum straight to its final stage (seen 2026-09-09:
 # fell_over disabled and all protection costs at full weight in iteration 1).
 # With MICRODUCK_WARM_START=1 the counters restart at 0 after loading (weights,
-# normalizers and optimizer are kept). Forwarded into HF Jobs by hf_jobs.py.
+# normalizers and optimizer are kept). Forwarded into HF Jobs by tools/hf_jobs.py.
 WARM_START_ENV = "MICRODUCK_WARM_START"
 
 
@@ -161,7 +161,7 @@ try:
     _prev_runner_load = _MjlabRunner.load
 
     def _load_with_legacy_extension(self, path, *args, **kwargs):
-        from mjlab_microduck import legacy_ckpt as _lc
+        from mjlab_microduck.framework import legacy_ckpt as _lc
 
         if not os.path.isfile(str(path)):
             return _prev_runner_load(self, path, *args, **kwargs)

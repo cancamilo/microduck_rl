@@ -17,7 +17,8 @@ import mujoco
 import mujoco.viewer
 import numpy as np
 
-from mjlab_microduck import dance, layout
+from mjlab_microduck.core import choreography as dance
+from mjlab_microduck.core import layout
 from mjlab_microduck.deploy.bam_sim import (
     BAM_DELAY_MAX_LAG,
     BAM_DELAY_MIN_LAG,

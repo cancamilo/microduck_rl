@@ -1,6 +1,6 @@
 """The observation layout and sensor realism shared by the policy family.
 
-The layout is fixed so the runtime can hot-swap policies (see layout.py).
+The layout is fixed so the runtime can hot-swap policies (see core/layout.py).
 """
 
 from copy import deepcopy

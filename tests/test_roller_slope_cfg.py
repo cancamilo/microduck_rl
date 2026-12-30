@@ -1,5 +1,5 @@
 from mjlab_microduck.tasks.roller_slope.task import RollerSlopeTask
-from mjlab_microduck.tasks.slope_terrain import FlatRampTerrainCfg
+from mjlab_microduck.tasks.roller_slope.terrain import FlatRampTerrainCfg
 
 
 def make_microduck_roller_slope_env_cfg(play: bool = False):

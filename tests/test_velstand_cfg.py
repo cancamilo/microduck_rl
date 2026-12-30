@@ -9,7 +9,7 @@ import pytest
 import torch
 
 import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.robot.microduck_constants import (
     SERVO_GEOM_SUFFIX,
     SERVO_MESH_NAMES,
@@ -346,7 +346,7 @@ def test_fallen_scaled_action_rate(monkeypatch):
 
 def test_runner_cfg_uses_expert_bc():
     from rsl_rl.utils import resolve_callable
-    from mjlab_microduck.tasks import distill
+    from mjlab_microduck.tasks.velstand import distill
     alg = VelStandTask().rl_cfg().algorithm
     assert resolve_callable(alg.class_name) is distill.PpoWithExpertBc
     if S.expert_bc:
@@ -364,7 +364,7 @@ def test_runner_cfg_uses_expert_bc():
 
 
 def test_fallen_mask_from_obs():
-    from mjlab_microduck.tasks.distill import fallen_mask_from_obs, expert_input
+    from mjlab_microduck.tasks.velstand.distill import fallen_mask_from_obs, expert_input
     obs = torch.zeros(4, 61)
     obs[0, 3:6] = torch.tensor([0.0, 0.0, -1.0])                       # upright
     obs[1, 3:6] = torch.tensor([math.sin(math.radians(30)), 0, -math.cos(math.radians(30))])   # 30°
@@ -379,7 +379,7 @@ def test_fallen_mask_from_obs():
 
 
 def test_load_expert_is_frozen_copy():
-    from mjlab_microduck.tasks.distill import load_expert_from
+    from mjlab_microduck.tasks.velstand.distill import load_expert_from
     actor = torch.nn.Sequential(torch.nn.Linear(3, 2))
     sd = {"0.weight": torch.ones(2, 3), "0.bias": torch.zeros(2)}
     exp = load_expert_from(actor, sd)
@@ -444,7 +444,7 @@ def test_prone_spawn_adds_terrain_origin_z():
 
 def test_body_frame_masks():
     """Standing + tilt-only → stand expert; standing + z → off-anchor, no teacher; walking or zero body → untouched."""
-    from mjlab_microduck.tasks.distill import body_frame_masks
+    from mjlab_microduck.tasks.velstand.distill import body_frame_masks
     obs = torch.zeros(5, 61)
     obs[0, 55 + 3] = 0.1                       # standing, roll only → teach
     obs[1, 55 + 2] = -0.02; obs[1, 55 + 4] = 0.1  # standing, z + pitch → free
@@ -478,7 +478,7 @@ def test_body_control_wired():
 
 
 def test_turn_in_place_mask():
-    from mjlab_microduck.tasks.distill import turn_in_place_mask
+    from mjlab_microduck.tasks.velstand.distill import turn_in_place_mask
     obs = torch.zeros(4, 61)
     obs[0, 50] = 0.3                   # turn in place → unanchored
     obs[1, 48] = 0.2; obs[1, 50] = 0.6  # walking + turning → stays anchored
@@ -552,7 +552,7 @@ def test_sit_slice_is_exclusive(monkeypatch):
 
 
 def test_expert_input_masks_only_selected_rows():
-    from mjlab_microduck.tasks.distill import expert_input
+    from mjlab_microduck.tasks.velstand.distill import expert_input
     obs = torch.ones(3, layout.OBS_LEN)
     tw = layout.OBS["twist"]
     out = expert_input(obs, tw, mask_cols=S.teacher_mask_cols, mask_rows=torch.tensor([True, False, True]))
@@ -583,7 +583,7 @@ def test_joint_masked_teacher_wired():
 
 
 def test_remap_anchor_yaw_table_lookup():
-    from mjlab_microduck.tasks.distill import remap_anchor_yaw
+    from mjlab_microduck.tasks.velstand.distill import remap_anchor_yaw
     t = S.anchor_yaw_remap_table
     obs = torch.zeros(6, 61)
     obs[:, 48:51] = torch.tensor([[0.0, 0.0, 0.0], [0.0, 0.0, 0.3], [0.0, 0.0, -1.0], [0.2, 0.0, 0.6], [0.15, 0.0, 0.6], [0.3, 0.0, 0.0]])
@@ -618,7 +618,7 @@ def test_anchor_yaw_remap_wired():
 
 def test_bc_leaves_head_yaw_beyond_the_teachers_to_ppo():
     """Frames whose head-yaw command exceeds max_teacher_head_yaw get no BC label at all."""
-    from mjlab_microduck.tasks import distill
+    from mjlab_microduck.tasks.velstand import distill
     import inspect
     src = inspect.getsource(distill.PpoWithExpertBc._bc_update)
     assert 'layout.OBS["head_pose"][0] + 2' in src and "~beyond" in src

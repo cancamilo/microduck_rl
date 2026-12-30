@@ -17,7 +17,8 @@ import torch
 
 import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
 from mjlab.tasks.registry import list_tasks, load_env_cfg
-from mjlab_microduck import layout, legacy_ckpt
+from mjlab_microduck.core import layout
+from mjlab_microduck.framework import legacy_ckpt
 from mjlab_microduck.robot import microduck_constants as mc
 
 
@@ -116,7 +117,7 @@ def test_every_task_has_the_mouth_command_last(task):
 
 
 def test_symmetry_tables_mirror_the_65d_layout():
-    from mjlab_microduck.tasks import symmetry as sym
+    from mjlab_microduck.framework import symmetry as sym
     perm, sign = torch.tensor(sym._OBS_PERM), torch.tensor(sym._OBS_SIGN)
     x = torch.randn(8, layout.OBS_LEN)
     once = x[:, perm] * sign

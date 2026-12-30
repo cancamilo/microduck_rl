@@ -32,7 +32,7 @@ import sitstand_bench  # noqa: E402
 import velstand_bench  # noqa: E402
 from velstand_bench import Bench, OnnxMLP  # noqa: E402
 
-from mjlab_microduck import layout  # noqa: E402
+from mjlab_microduck.core import layout  # noqa: E402
 
 # (seconds, vx, vy, wz, head yaw amplitude [rad], head pitch amplitude [rad])
 VELSTAND_SCRIPT = (

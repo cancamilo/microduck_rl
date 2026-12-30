@@ -8,7 +8,7 @@ random-joint spawns off.
 import math
 from dataclasses import dataclass, field
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.task import TaskSettings
 from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV
 

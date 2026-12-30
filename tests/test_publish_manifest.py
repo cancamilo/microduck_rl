@@ -17,7 +17,7 @@ import onnx
 import pytest
 from onnx import TensorProto, helper, numpy_helper
 
-from mjlab_microduck.publish import manifest as m
+from mjlab_microduck.tools.publish import manifest as m
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,7 +86,7 @@ def _tiny_policy(path: Path, obs_len: int = m.OBS_LEN, action_len: int = m.ACTIO
 def test_constants_are_the_daemons():
     """`duck_ipc_proto`: 65 -> 15 since the 2026-12 mouth (legacy 61 -> 14 still accepted),
     ROBOT_MODEL microduck. A drift here is a refusal on every robot, before the download."""
-    from mjlab_microduck import layout
+    from mjlab_microduck.core import layout
     assert (m.OBS_LEN, m.ACTION_LEN) == (layout.OBS_LEN, layout.ACTION_LEN) == (65, 15)
     assert (m.LEGACY_OBS_LEN, m.LEGACY_ACTION_LEN) == (layout.LEGACY_OBS_LEN, layout.LEGACY_ACTION_LEN) == (61, 14)
     assert m.ROBOT["model"] == "microduck"
@@ -96,7 +96,7 @@ def test_constants_are_the_daemons():
 
 def test_publish_is_a_declared_script():
     scripts = tomllib.loads((_ROOT / "pyproject.toml").read_text())["project"]["scripts"]
-    assert scripts["publish"] == "mjlab_microduck.publish.cli:main"
+    assert scripts["publish"] == "mjlab_microduck.tools.publish.cli:main"
 
 
 # -- both shapes validate ----------------------------------------------------------------------
@@ -273,7 +273,7 @@ def _tag(path: Path, layout_name: str) -> Path:
 def test_the_layout_tag_must_match_the_shape(tmp_path):
     """The export names the observation layout (metadata `layout`); the daemon refuses a name it
     does not know for the network's shape, so publish refuses it first. Untagged passes (width)."""
-    from mjlab_microduck import layout
+    from mjlab_microduck.core import layout
     m.check_onnx(_tag(_tiny_policy(tmp_path / "ok.onnx"), layout.LAYOUT_NAME))
     with pytest.raises(m.ManifestError, match="layout"):
         m.check_onnx(_tag(_tiny_policy(tmp_path / "v2.onnx"), "mouth-v2"))
@@ -283,7 +283,7 @@ def test_the_layout_tag_must_match_the_shape(tmp_path):
 
 def test_the_daemon_layout_name():
     """Must equal duck_control's `Family::Mouth.layout()` in the microduck repo."""
-    from mjlab_microduck import layout
+    from mjlab_microduck.core import layout
     assert layout.LAYOUT_NAME == "mouth-v1"
 
 
@@ -325,7 +325,7 @@ def test_a_constant_network_fails_the_smoke_run(tmp_path):
 
 def test_the_cli_dry_run_writes_a_repo(tmp_path, monkeypatch):
     """End to end without the Hub or a GPU: an ONNX in, the three repo files out."""
-    from mjlab_microduck.publish.cli import PublishConfig, run
+    from mjlab_microduck.tools.publish.cli import PublishConfig, run
 
     policy = _tiny_policy(tmp_path / "out.onnx")
     monkeypatch.chdir(tmp_path)
@@ -345,7 +345,7 @@ def test_the_cli_dry_run_writes_a_repo(tmp_path, monkeypatch):
 
 def test_the_cli_ships_a_video_as_replay_mp4_and_nowhere_else(tmp_path, monkeypatch):
     """The Hub's replay widget finds `replay.mp4` by name; the manifest and README stay silent."""
-    from mjlab_microduck.publish.cli import PublishConfig, run
+    from mjlab_microduck.tools.publish.cli import PublishConfig, run
 
     policy = _tiny_policy(tmp_path / "out.onnx")
     clip = tmp_path / "bow_take3.mp4"
@@ -363,7 +363,7 @@ def test_the_cli_ships_a_video_as_replay_mp4_and_nowhere_else(tmp_path, monkeypa
 
 
 def test_the_cli_refuses_a_missing_video(tmp_path):
-    from mjlab_microduck.publish.cli import PublishConfig, run
+    from mjlab_microduck.tools.publish.cli import PublishConfig, run
 
     policy = _tiny_policy(tmp_path / "out.onnx")
     with pytest.raises(SystemExit):
@@ -421,9 +421,10 @@ def test_the_manifest_carries_the_mouth_owner():
 
 def test_the_export_writes_the_owner_into_the_onnx(monkeypatch):
     """Every export says who owns the mouth, the default included, and refuses an unknown owner."""
-    from mjlab_microduck import export, layout
+    from mjlab_microduck.core import layout
+    from mjlab_microduck.tools import export
 
-    monkeypatch.setattr("mjlab_microduck.publish.manifest.git_provenance", dict)
+    monkeypatch.setattr("mjlab_microduck.tools.publish.manifest.git_provenance", dict)
     assert export._provenance_metadata("Task", None)[layout.MOUTH_OWNER_KEY] == "robot"
     assert export._provenance_metadata("Task", None, "policy")["mouth"] == "policy"
     with pytest.raises(ValueError):

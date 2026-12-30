@@ -76,13 +76,13 @@ def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_gai
     joint damping/frictionloss zeroed (BAM rewrites them every step), stiff
     friction constraint. Armature is set on the dofs by MujocoController.
     Joints matching BAM_PER_JOINT_MOTORS get their own servo model, as
-    FrictionDRBamActuator does in warp (mjlab_microduck.bam_servos): the
+    FrictionDRBamActuator does in warp (mjlab_microduck.core.bam_servos): the
     controller's model then holds per-joint parameter arrays.
     Returns (model, data, bam_ctrl, actuator_names); bam_ctrl.model is the
     (possibly per-joint) BAM model actually driving the joints.
     """
     from bam.mujoco import MujocoController
-    from mjlab_microduck import bam_servos
+    from mjlab_microduck.core import bam_servos
 
     spec = mujoco.MjSpec.from_file(xml_path)
     targets = []

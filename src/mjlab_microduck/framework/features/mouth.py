@@ -6,7 +6,7 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import generated_commands
 from mjlab.managers import ObservationTermCfg, RewardTermCfg
 
-from mjlab_microduck import layout as _layout
+from mjlab_microduck.core import layout as _layout
 from mjlab_microduck.mdp.commands.pose import UniformPoseCommandCfg
 from mjlab_microduck.mdp.mouth import (
     MOUTH_CMD_RESAMPLE_S,

@@ -29,11 +29,11 @@ import torch
 from onnx import numpy_helper
 
 import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
 from mjlab_microduck.mdp.events import spawn_states as m
-from mjlab_microduck.tasks.backlash import make_backlash_variant
+from mjlab_microduck.framework.backlash import make_backlash_variant
 from mjlab_microduck.tasks.velstand.task import VelStandTask
 
 

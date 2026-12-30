@@ -91,7 +91,7 @@ def test_actuators_converted_like_warp(bam_sim):
 
 def test_metal_gear_joints_get_their_own_servo_model(bam_sim):
     from bam.model import load_model
-    from mjlab_microduck.bam_servos import NO_CURRENT_LIMIT
+    from mjlab_microduck.core.bam_servos import NO_CURRENT_LIMIT
 
     bam_model, model, data, ctrl, names = bam_sim
     m = ctrl.model
@@ -165,7 +165,7 @@ def test_bam_command_delay_matches_training_lag():
 
 
 def test_metal_gears_on_exactly_the_five_production_joints(bam_sim):
-    from mjlab_microduck import bam_servos
+    from mjlab_microduck.core import bam_servos
     *_, names = bam_sim
     motors = dict(zip(names, bam_servos.joint_motor_names(
         names, ip.BAM_MOTOR_NAME, ip.BAM_PER_JOINT_MOTORS)))

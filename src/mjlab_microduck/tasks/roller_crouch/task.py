@@ -55,7 +55,7 @@ from mjlab_microduck.tasks.roller_crouch.rewards import (
 from mjlab_microduck.mdp.rewards.rollers import feet_flat_penalty
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_WALK_ROLLERS_ROBOT_CFG
 from mjlab_microduck.tasks.roller_crouch.settings import RollerCrouchSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 KEPT_REWARDS = ("upright", "body_ang_vel", "angular_momentum", "action_rate_l2")
 

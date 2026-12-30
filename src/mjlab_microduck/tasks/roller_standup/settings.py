@@ -5,7 +5,7 @@ Reward weights sit next to their tuning notes in task.py.
 
 from dataclasses import dataclass
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.task import TaskSettings
 
 Range = tuple[float, float]

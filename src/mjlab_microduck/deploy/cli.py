@@ -2,7 +2,7 @@
 
 import argparse
 
-from mjlab_microduck import dance
+from mjlab_microduck.core import choreography as dance
 from mjlab_microduck.deploy.bam_sim import (
     BAM_DELAY_MAX_LAG,
     BAM_DELAY_MIN_LAG,

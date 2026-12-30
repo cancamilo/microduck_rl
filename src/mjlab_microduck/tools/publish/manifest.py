@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 SCHEMA_VERSION = 2
 # `duck_ipc_proto`: the daemon refuses a policy whose manifest disagrees with these, and refuses
-# at load a network whose graph does. Two families (layout.py):
+# at load a network whose graph does. Two families (core/layout.py):
 #   65 -> 15 (2026-12): 51 proprioception (15 joints incl. the mouth) + 13 command + mouth command;
 #   61 -> 14 (legacy):  48 proprioception (14 joints, no mouth) + 13 command.
 # The daemon tells them apart by the network's shape and holds the mouth itself under a legacy one.
@@ -82,7 +82,7 @@ def _now_utc() -> str:
 
 def git_provenance(repo_root: Path | None = None) -> dict[str, Any]:
     """`commit`, `branch`, `dirty` of the checkout the export ran from, or `{}` outside git."""
-    root = str(repo_root or Path(__file__).resolve().parents[3])
+    root = str(repo_root or Path(__file__).resolve().parents[4])
 
     def git(*args: str) -> str | None:
         try:
@@ -253,7 +253,7 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
 def _check_mouth_owner(owner: str, action_len: int | None) -> None:
     """Refuse an owner the daemon would refuse: one it does not know, or `policy` on a network with
     no mouth action. See `layout.MOUTH_OWNERS`."""
-    from mjlab_microduck import layout as _layout
+    from mjlab_microduck.core import layout as _layout
 
     if owner not in _layout.MOUTH_OWNERS:
         raise ManifestError(f"mouth {owner!r}: the daemon knows {_layout.MOUTH_OWNERS}")
@@ -334,7 +334,7 @@ def check_onnx(path: Path) -> OnnxShape:
             f"(or legacy {LEGACY_OBS_LEN} -> {LEGACY_ACTION_LEN}; a 51-D policy is the older 3-value-command "
             "family, which the daemon refuses)"
         )
-    from mjlab_microduck import layout as _layout
+    from mjlab_microduck.core import layout as _layout
 
     tag = onnx_layout(path)
     if tag and (shape.obs_len, tag) != (OBS_LEN, _layout.LAYOUT_NAME):

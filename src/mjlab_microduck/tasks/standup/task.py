@@ -53,7 +53,7 @@ from mjlab_microduck.robot.microduck_constants import MICRODUCK_STANDUP_ROBOT_CF
 from mjlab_microduck.tasks.standup.curriculum import add_standup_curriculum
 from mjlab_microduck.tasks.standup.reward_terms import add_standup_rewards
 from mjlab_microduck.tasks.standup.settings import StandUpSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 TASK_IDS = {False: "Mjlab-StandUp-Flat-MicroDuck", True: "Mjlab-StandUp-Rough-MicroDuck"}
 

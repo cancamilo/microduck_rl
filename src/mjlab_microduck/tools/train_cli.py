@@ -2,7 +2,7 @@
 
 This project must keep DECLARING a `train` script even though it no longer
 needs one: `--hf-jobs` is intercepted from the `mjlab.tasks` plugin entry point
-(train_hook.py), on mjlab's own import path, so the wrapper has nothing left to
+(tools/train_hook.py), on mjlab's own import path, so the wrapper has nothing left to
 do.
 
 Why keep it anyway: same-name console scripts are last-writer-wins, and after
@@ -24,7 +24,7 @@ import sys
 
 def main() -> int | None:
     # This import runs mjlab's plugin loader, which imports
-    # mjlab_microduck.tasks -> train_hook.maybe_submit_to_hf_jobs(). A
+    # mjlab_microduck.tasks -> tools.train_hook.maybe_submit_to_hf_jobs(). A
     # `--hf-jobs` invocation submits and exits inside the import below; it
     # never comes back here.
     from mjlab.scripts.train import main as mjlab_train_main

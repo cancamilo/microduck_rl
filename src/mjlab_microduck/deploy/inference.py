@@ -5,7 +5,7 @@ import math
 import mujoco
 import numpy as np
 
-from mjlab_microduck import dance
+from mjlab_microduck.core import choreography as dance
 from mjlab_microduck.deploy.constants import (
     BODY_CMD_MAX_ANGLE,
     BODY_CMD_MAX_XY,

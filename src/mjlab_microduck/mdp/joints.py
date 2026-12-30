@@ -4,7 +4,7 @@ import torch
 from mjlab.entity import Entity
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 
-from mjlab_microduck import layout as _layout
+from mjlab_microduck.core import layout as _layout
 
 # Name patterns matching the 4 neck/head actuated joints. Used by head_pose
 # tracking reward and by UniformPoseCommand asset hookups.
@@ -16,7 +16,7 @@ def _servo_joint_ids(env: "ManagerBasedRlEnv", asset: Entity) -> list:
 
     All joint-index-based reward/event params in this module (``joint_indices``,
     ``target_overrides``, qpos-column math) are written against the canonical
-    15-servo layout of ``mjlab_microduck.layout`` (mouth at 9 since 2026-12).
+    15-servo layout of ``mjlab_microduck.core.layout`` (mouth at 9 since 2026-12).
     On models with extra unactuated joints — backlash hinges, roller wheels,
     all named ``passive_*`` — the entity joint array is wider and interleaved,
     so raw indices would select the wrong joints. Index through this list to
@@ -34,7 +34,7 @@ def _servo_joint_ids(env: "ManagerBasedRlEnv", asset: Entity) -> list:
         if tuple(names) != _layout.JOINT_NAMES:
             raise ValueError(
                 f"servo joints {list(names)} != layout.JOINT_NAMES {list(_layout.JOINT_NAMES)}: "
-                "the joint-index layout (mjlab_microduck/layout.py) does not match this model"
+                "the joint-index layout (mjlab_microduck/core/layout.py) does not match this model"
             )
         cache[key] = ids
     return ids

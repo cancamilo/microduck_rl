@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from mjlab_microduck import dance as choreography
-from mjlab_microduck import layout
+from mjlab_microduck.core import choreography
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.task import TaskSettings
 
 DANCE_JOINTS = choreography.LEG_JOINTS + choreography.HEAD_JOINTS

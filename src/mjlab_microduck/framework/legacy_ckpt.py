@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import torch
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 
 NORM_KEYS = ("obs_normalizer._mean", "obs_normalizer._var", "obs_normalizer._std")
 

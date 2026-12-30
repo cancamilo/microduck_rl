@@ -3,7 +3,7 @@
 from mjlab.rl import RslRlModelCfg, RslRlOnPolicyRunnerCfg
 from mjlab.tasks.velocity.rl import VelocityOnPolicyRunner
 
-from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg
+from mjlab_microduck.framework.symmetry import PpoWithSymmetryCfg
 
 NUM_STEPS_PER_ENV = 24
 
@@ -33,7 +33,7 @@ def ppo_runner_cfg(
     """The family's PPO setup; tasks differ only in the arguments.
 
     experiment_name is the logs/ directory and the wandb run suffix. Observation
-    normalization is ON, so the normalizer must be baked into the ONNX (export.py).
+    normalization is ON, so the normalizer must be baked into the ONNX (tools/export.py).
     """
     return RslRlOnPolicyRunnerCfg(
         actor=RslRlModelCfg(

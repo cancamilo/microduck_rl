@@ -12,7 +12,7 @@ from mjlab.entity import Entity
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 
-from mjlab_microduck import layout as _layout
+from mjlab_microduck.core import layout as _layout
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 
 MOUTH_CMD_RESAMPLE_S = (0.1, 2.0)  # syllable-fast changes as well as held open/closed

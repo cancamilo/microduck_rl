@@ -6,7 +6,7 @@ For domain randomization, a range of None switches that one off.
 import math
 from dataclasses import dataclass, field
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.task import TaskSettings
 
 Range = tuple[float, float]

@@ -230,7 +230,7 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.framework.features.domain_randomization import HEAD_BODY_NAMES
 from mjlab_microduck.framework.task import MicroduckTask
 from mjlab_microduck.framework.training import NUM_STEPS_PER_ENV, ppo_runner_cfg
@@ -261,7 +261,7 @@ from mjlab_microduck.mdp.rewards.recovery import (
 )
 from mjlab_microduck.mdp.terminations.state import fallen_too_long
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_ALLCOLLISIONS_ROBOT_CFG, SERVO_GEOM_SUFFIX
-from mjlab_microduck.tasks.distill import PpoWithExpertBcCfg, default_bc_cfg
+from mjlab_microduck.tasks.velstand.distill import PpoWithExpertBcCfg, default_bc_cfg
 from mjlab_microduck.tasks.velocity.task import VelocityTask
 from mjlab_microduck.tasks.velstand.settings import VelStandSettings
 

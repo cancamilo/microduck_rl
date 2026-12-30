@@ -22,7 +22,7 @@ you say `--public`), never the ONNX repo:
 
 Bundles are immutable and keyed by run + iteration: re-sharing one only merges new ONNX records, and a
 teacher shared by many runs is uploaded once. The repo root README indexes every bundle. Load side:
-`hf://<repo>/bundles/<experiment>/<run>_<iter>` works wherever a checkpoint is read (checkpoints.py).
+`hf://<repo>/bundles/<experiment>/<run>_<iter>` works wherever a checkpoint is read (tools/checkpoints.py).
 """
 
 from __future__ import annotations
@@ -41,12 +41,12 @@ from typing import Any, Callable, NoReturn
 
 import tyro
 
-from mjlab_microduck.checkpoints import BUNDLE_FILE, HF_SCHEME, parse_hf
+from mjlab_microduck.tools.checkpoints import BUNDLE_FILE, HF_SCHEME, parse_hf
 
 BUNDLE_SCHEMA = 1
 DEFAULT_REPO_NAME = "microduck-training"
 CODE_REPO = "pollen-robotics/microduck_rl"
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 @dataclass(frozen=True)
@@ -260,7 +260,7 @@ def stage_from_file(ckpt: Path, task: str, workdir: Path, allow_dirty: bool) -> 
     import mjlab.tasks  # noqa: F401  (registry)
     from mjlab.tasks.registry import load_rl_cfg
 
-    from mjlab_microduck.publish.manifest import git_provenance
+    from mjlab_microduck.tools.publish.manifest import git_provenance
 
     git = git_provenance(_REPO_ROOT)
     if git.get("dirty") and not allow_dirty:

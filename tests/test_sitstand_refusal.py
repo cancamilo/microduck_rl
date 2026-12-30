@@ -5,7 +5,7 @@ lock that they no longer do.
 
 import torch
 
-from mjlab_microduck import layout
+from mjlab_microduck.core import layout
 from mjlab_microduck.tasks.sitstand import rewards as sitstand_rewards
 from mjlab_microduck.mdp.rewards import posture
 from mjlab_microduck.tasks.sitstand.settings import SITTING_TARGET_OVERRIDES, SitStandSettings

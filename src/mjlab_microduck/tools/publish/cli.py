@@ -28,7 +28,7 @@ from typing import Literal, NoReturn
 
 import tyro
 
-from mjlab_microduck.publish import manifest as m
+from mjlab_microduck.tools.publish import manifest as m
 
 
 @dataclass(frozen=True)
@@ -141,7 +141,7 @@ def _resolve_weights(cfg: PublishConfig, workdir: Path) -> tuple[Path, dict]:
 
     # Heavy imports only on this path: the ONNX path must work without a GPU or mjlab's registry.
     import mjlab.tasks  # noqa: F401  (populates the registry)
-    from mjlab_microduck.export import ExportConfig, run_export
+    from mjlab_microduck.tools.export import ExportConfig, run_export
 
     out = workdir / m.POLICY_FILE
     result = run_export(
@@ -166,7 +166,7 @@ def _resolve_weights(cfg: PublishConfig, workdir: Path) -> tuple[Path, dict]:
 
 def _share_training(cfg: PublishConfig, onnx_path: Path, training: dict) -> str:
     """Bundle the checkpoint this ONNX came from; returns its hf:// spec for the manifest."""
-    from mjlab_microduck.publish.training import DEFAULT_REPO_NAME, ShareConfig, share
+    from mjlab_microduck.tools.publish.training import DEFAULT_REPO_NAME, ShareConfig, share
 
     if cfg.onnx is not None:
         _fail("--share-training needs the checkpoint: publish with --task + --wandb-run-path/--checkpoint-file, not --onnx")

@@ -37,7 +37,7 @@ from velstand_bench import OnnxMLP  # noqa: E402  (same exported-graph replica)
 
 import mjlab_microduck.tasks  # noqa: F401,E402  (registers tasks)
 from mjlab.envs import ManagerBasedRlEnv  # noqa: E402
-from mjlab_microduck import layout  # noqa: E402
+from mjlab_microduck.core import layout  # noqa: E402
 from mjlab_microduck.mdp import joints as m  # noqa: E402
 from mjlab_microduck.tasks.ball_kick.rewards import _ball_kick_dir  # noqa: E402
 from mjlab_microduck.tasks.ball_kick.task import BallKickTask  # noqa: E402

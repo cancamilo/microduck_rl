@@ -185,7 +185,7 @@ def test_head_yaw_reaches_its_full_range_and_leaves_the_limit_penalty():
     import pytest
     import re
     from mjlab.tasks.registry import load_env_cfg
-    from mjlab_microduck import layout
+    from mjlab_microduck.core import layout
     cfg = load_env_cfg("Mjlab-SitStand-Flat-MicroDuck")
     stages = cfg.curriculum["head_pose_range"].params["range_stages"]
     assert stages[-1]["ranges"][2] == pytest.approx((-2.96, 2.96))

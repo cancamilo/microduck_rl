@@ -30,7 +30,7 @@ from mjlab_microduck.pickup.features import FEAT_DIM, PAUSED_IDX, CurrentSensorD
 from mjlab_microduck.pickup.hand import VirtualHand, HandCfg, add_hand_to_spec
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
 from mjlab_microduck.mdp import joints as m
-from mjlab_microduck.tasks.backlash import make_backlash_variant
+from mjlab_microduck.framework.backlash import make_backlash_variant
 from mjlab_microduck.tasks.velstand.task import VelStandTask
 
 PROD_POLICY = "logs/bench_onnx/velstand_fhathosb_3750.onnx"

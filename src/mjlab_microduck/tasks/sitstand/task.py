@@ -79,7 +79,7 @@ from mjlab_microduck.robot.microduck_constants import MICRODUCK_STANDUP_ROBOT_CF
 from mjlab_microduck.tasks.sitstand.curriculum import add_sitstand_curriculum
 from mjlab_microduck.tasks.sitstand.reward_terms import add_sitstand_rewards
 from mjlab_microduck.tasks.sitstand.settings import SitStandSettings
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 
 TASK_IDS = {False: "Mjlab-SitStand-Flat-MicroDuck", True: "Mjlab-SitStand-Rough-MicroDuck"}
 

@@ -7,10 +7,10 @@ import pytest
 import torch
 from onnx import helper, numpy_helper
 
-from mjlab_microduck import checkpoints, train_hook
-from mjlab_microduck.publish import manifest as m
-from mjlab_microduck.publish import training as tr
-from mjlab_microduck.tasks import distill
+from mjlab_microduck.tasks.velstand import distill
+from mjlab_microduck.tools import checkpoints, train_hook
+from mjlab_microduck.tools.publish import manifest as m
+from mjlab_microduck.tools.publish import training as tr
 
 
 def test_parse_hf_specs():
@@ -115,7 +115,7 @@ def test_policy_readme_points_to_the_bundle():
 
 
 def test_share_training_is_opt_in():
-    from mjlab_microduck.publish.cli import PublishConfig
+    from mjlab_microduck.tools.publish.cli import PublishConfig
 
     assert PublishConfig(repo="o/r", kind="episodic").share_training is False
     assert tr.ShareConfig().public is False  # bundle repos are created private

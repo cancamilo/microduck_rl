@@ -33,7 +33,7 @@ import torch
 from bam.mjlab import BamActuator, BamActuatorCfg
 from mjlab.actuator.actuator import ActuatorCmd
 
-from mjlab_microduck import bam_servos
+from mjlab_microduck.core import bam_servos
 
 
 class FrictionDRBamActuator(BamActuator):

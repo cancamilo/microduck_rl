@@ -4,7 +4,8 @@ import mujoco
 import numpy as np
 import torch
 
-from mjlab_microduck import dance, layout
+from mjlab_microduck.core import choreography as dance
+from mjlab_microduck.core import layout
 
 SCENE = Path(__file__).resolve().parents[1] / "src/mjlab_microduck/robot/microduck/scene_walk.xml"
 

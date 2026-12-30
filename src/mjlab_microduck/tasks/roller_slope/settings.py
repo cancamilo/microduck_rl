@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 
 from mjlab_microduck.framework.task import TaskSettings
-from mjlab_microduck.tasks.slope_terrain import RAMP_DEG_MAX
+from mjlab_microduck.tasks.roller_slope.terrain import RAMP_DEG_MAX
 
 Range = tuple[float, float]
 

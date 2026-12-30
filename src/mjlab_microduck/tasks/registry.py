@@ -5,7 +5,7 @@ from mjlab.tasks.registry import register_mjlab_task
 
 from mjlab_microduck.framework.task import MicroduckTask
 from mjlab_microduck.framework.training import MicroduckOnPolicyRunner
-from mjlab_microduck.tasks.backlash import make_backlash_variant
+from mjlab_microduck.framework.backlash import make_backlash_variant
 
 
 def register(task: MicroduckTask) -> None:

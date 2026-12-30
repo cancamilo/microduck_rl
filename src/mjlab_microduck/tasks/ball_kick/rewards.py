@@ -5,7 +5,7 @@ from mjlab.entity import Entity
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 
-from mjlab_microduck import layout as _layout
+from mjlab_microduck.core import layout as _layout
 from mjlab_microduck.mdp.common import _DEFAULT_ASSET_CFG
 from mjlab_microduck.mdp.joints import _servo_joint_vel
 

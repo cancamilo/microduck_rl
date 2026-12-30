@@ -62,7 +62,7 @@ from mjlab_microduck.mdp.rewards.command_tracking import (
     head_pose_tracking,
 )
 from mjlab_microduck.robot.microduck_constants import MICRODUCK_WALK_ROBOT_CFG
-from mjlab_microduck.tasks.symmetry import SYMMETRY_CFG
+from mjlab_microduck.framework.symmetry import SYMMETRY_CFG
 from mjlab_microduck.tasks.velocity.settings import VelocitySettings
 
 SITE_NAMES = ["left_foot", "right_foot"]

@@ -160,7 +160,7 @@ def test_joint_indices_match_actual_roller_model():
     ]
     # Vue servo : jambes + cou + mouth couvrent tous les servos sans recouvrement ;
     # les roues sont exactement les joints passive_*.
-    from mjlab_microduck import layout
+    from mjlab_microduck.core import layout
     assert sorted(LEG_JOINTS + NECK_JOINTS + [layout.MOUTH]) == list(range(len(servo)))
     assert servo[layout.MOUTH] == "mouth"
     assert sorted(WHEEL_JOINTS) == [i for i, n in enumerate(articulated) if n.startswith("passive_")]

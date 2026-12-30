@@ -5,7 +5,7 @@ emits `actor(normalizer(obs))`, so what the robot runs is what training saw. In-
 applies the normalizer itself and hides a hand-converted checkpoint that forgot it — never
 convert by hand.
 
-`scripts/export.py` is the command-line wrapper; `mjlab_microduck.publish` calls
+`scripts/export.py` is the command-line wrapper; `mjlab_microduck.tools.publish` calls
 :func:`run_export` directly so a published policy cannot skip this step.
 """
 
@@ -66,9 +66,9 @@ def _provenance_metadata(task_id: str, checkpoint_path: Path | None, mouth: str 
     layout's name and who owns the mouth, which the daemon reads at load."""
     import hashlib
 
-    from mjlab_microduck.publish.manifest import git_provenance
+    from mjlab_microduck.tools.publish.manifest import git_provenance
 
-    from mjlab_microduck import layout
+    from mjlab_microduck.core import layout
 
     if mouth not in layout.MOUTH_OWNERS:
         raise ValueError(f"mouth owner {mouth!r} is not one of {layout.MOUTH_OWNERS}")
@@ -175,7 +175,7 @@ def run_export(task_id: str, cfg: ExportConfig) -> ExportResult:
     if TRAINED_MODE:
         log_root_path = (Path("logs") / "rsl_rl" / agent_cfg.experiment_name).resolve()
         if cfg.checkpoint_file is not None:
-            from mjlab_microduck.checkpoints import resolve
+            from mjlab_microduck.tools.checkpoints import resolve
 
             resume_path = resolve(cfg.checkpoint_file)  # a local .pt or an hf:// training bundle
             print(f"[INFO]: Loading checkpoint: {resume_path.name}")

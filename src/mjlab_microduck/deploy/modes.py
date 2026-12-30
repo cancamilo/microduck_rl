@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from mjlab_microduck import dance
+from mjlab_microduck.core import choreography as dance
 from mjlab_microduck.deploy.constants import (
     BALL_OFFSET_ABS_Y,
     BALL_OFFSET_X,

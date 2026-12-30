@@ -19,7 +19,7 @@ from pathlib import Path
 
 import wandb
 
-from mjlab_microduck.publish.training import _fetch_onnx, _retry, onnx_matches_checkpoint
+from mjlab_microduck.tools.publish.training import _fetch_onnx, _retry, onnx_matches_checkpoint
 
 
 def main() -> int:
