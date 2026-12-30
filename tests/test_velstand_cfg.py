@@ -17,6 +17,9 @@ from mjlab_microduck.robot.microduck_constants import (
     get_allcollisions_spec,
     get_standup_spec,
 )
+from mjlab_microduck.framework import patches
+from mjlab_microduck.mdp.events import spawn_states
+from mjlab_microduck.mdp.rewards import recovery
 from mjlab_microduck.tasks import mdp as microduck_mdp
 from mjlab_microduck.tasks import microduck_velstand_env_cfg as vs
 from mjlab_microduck.tasks.microduck_velocity_env_cfg import (
@@ -232,7 +235,7 @@ def test_warm_start_patch_resets_counters(monkeypatch):
         env = _Env()
         current_learning_iteration = 3750
 
-    monkeypatch.setattr(microduck_mdp, "_orig_runner_load", lambda self, path, *a, **k: {"env_state": {"common_step_counter": 90024}})
+    monkeypatch.setattr(patches, "_orig_runner_load", lambda self, path, *a, **k: {"env_state": {"common_step_counter": 90024}})
     monkeypatch.setenv(microduck_mdp.WARM_START_ENV, "1")
     r = _Runner()
     MjlabOnPolicyRunner.load(r, "model_3750.pt")
@@ -325,7 +328,7 @@ def test_fallen_scaled_action_rate(monkeypatch):
     calls = {}
     def fake_mask(env, asset, z_below, tilt_above):
         calls["tilt"] = tilt_above; return torch.tensor([True, False])
-    monkeypatch.setattr(microduck_mdp, "_fallen_mask", fake_mask)
+    monkeypatch.setattr(recovery, "_fallen_mask", fake_mask)
     out = microduck_mdp.action_rate_l2_fallen_scaled(_E(), fallen_scale=0.1, gate_tilt_above_deg=40.0)
     assert calls["tilt"] == 40.0
     assert torch.allclose(out, torch.tensor([1.4, 14.0]))
@@ -512,7 +515,7 @@ def test_so3_spawns_are_random_orientations_with_random_joints(monkeypatch):
     n = 512
     env = _SpawnEnv(n)
     jr_ids = []
-    monkeypatch.setattr(microduck_mdp, "randomize_servo_joints_uniform", lambda e, ids, **k: jr_ids.append(ids.clone()))
+    monkeypatch.setattr(spawn_states, "randomize_servo_joints_uniform", lambda e, ids, **k: jr_ids.append(ids.clone()))
     microduck_mdp.maybe_set_random_prone_orientation(env, torch.arange(n), prone_prob=1.0, prone_z_min=0.07, prone_z_max=0.07,
                                                     so3_prob=1.0, so3_extra_z=0.04, joint_random_extra_z=0.06)
     q = env.sim.data.qpos[:, 3:7]
@@ -529,8 +532,8 @@ def test_sit_slice_is_exclusive(monkeypatch):
     n = 2000
     env = _SpawnEnv(n)
     got = {}
-    monkeypatch.setattr(microduck_mdp, "set_random_ground_state", lambda e, ids, **k: got.update(ids=ids.clone(), k=k))
-    monkeypatch.setattr(microduck_mdp, "set_random_crouch_state", lambda e, ids, **k: got.update(crouch=ids.clone()))
+    monkeypatch.setattr(spawn_states, "set_random_ground_state", lambda e, ids, **k: got.update(ids=ids.clone(), k=k))
+    monkeypatch.setattr(spawn_states, "set_random_crouch_state", lambda e, ids, **k: got.update(crouch=ids.clone()))
     microduck_mdp.maybe_set_random_prone_orientation(env, torch.arange(n), prone_prob=0.4, crouch_prob=0.2, sit_prob=0.1,
                                                     prone_z_min=0.07, prone_z_max=0.07, sit_params={"sitting_z_min": 0.06})
     assert abs(got["ids"].numel() / n - 0.1) < 0.03 and got["k"]["sitting_prob"] == 1.0 and got["k"]["sitting_z_min"] == 0.06

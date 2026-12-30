@@ -5,6 +5,7 @@ lock that they no longer do.
 
 import torch
 
+from mjlab_microduck.mdp.rewards import sitstand as sitstand_rewards
 from mjlab_microduck.tasks import mdp as microduck_mdp
 from mjlab_microduck.tasks.microduck_sitstand_env_cfg import (
     SITTING_TARGET_OVERRIDES,
@@ -63,8 +64,8 @@ def test_standing_legs_score_little_against_the_sit_target(monkeypatch):
     pos = home.clone()  # env 0: standing at HOME; env 1: exactly at the SIT target
     for i, v in SITTING_TARGET_OVERRIDES.items():
         pos[1, i] = v
-    monkeypatch.setattr(microduck_mdp, "_servo_default_joint_pos", lambda e, a: home)
-    monkeypatch.setattr(microduck_mdp, "_servo_joint_pos", lambda e, a: pos)
+    monkeypatch.setattr(sitstand_rewards, "_servo_default_joint_pos", lambda e, a: home)
+    monkeypatch.setattr(sitstand_rewards, "_servo_joint_pos", lambda e, a: pos)
     kw = dict(command_name="twist", sit_overrides=SITTING_TARGET_OVERRIDES,
               joint_indices=_LEG_JOINTS, std=0.5)
     mean = microduck_mdp.posture_pose_match(env, **kw)
